@@ -1,0 +1,130 @@
+# stock-trend-console
+
+## 基本信息
+
+- 功能名称：股票趋势分析控制台
+- 所属应用：`composeApp`
+- 主要入口：[`composeApp/src/commonMain/kotlin/org/example/project/App.kt`](/Volumes/D/codex/KotlinProject/composeApp/src/commonMain/kotlin/org/example/project/App.kt)
+- 主要 ViewModel：[`composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`](/Volumes/D/codex/KotlinProject/composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt)
+
+## 用户流程
+
+1. 用户进入应用，初始化加载已保存的股票列表与配置
+2. 在“股票增删”页输入股票代码并添加或删除
+3. 在“配置”页保存 Mairui API Token 与拉取条数
+4. 在“股票状态”页触发“一键刷新”
+5. 系统优先拉取并计算日 K，尽快回填列表 summary
+6. 页面展示趋势状态、突破/跌破信号，并支持按信号筛选
+7. 用户展开某只股票时，再按需拉取周 K / 30 分 K / 5 分 K 详情
+8. 详情加载成功后保留在当前内存状态中，再次展开时直接复用
+
+## 范围
+
+包含：
+
+- 股票代码输入与校验
+- 本地保存 symbols/token/limit
+- 多周期 K 线远程请求
+- 趋势状态与信号分析
+- 页面状态、过滤、展开、提示消息
+
+不包含：
+
+- 账户体系
+- 真正的行情缓存过期策略
+- 后台定时任务
+- 指标上报与埋点
+
+## 参与模块
+
+- `App.kt`
+  当前主要承担应用入口、主题宿主与 effect 收集，页面容器和子页面 UI 已拆到 `feature.stocktrend.presentation.ui`
+- `feature.stocktrend.presentation`
+  定义 MVI 状态流与 ViewModel，并负责状态页卡片筛选、趋势徽标和周期结果文案的展示映射
+- `feature.stocktrend.presentation.ui`
+  承载状态页、股票管理页、配置页和页面导航 UI，只消费 `UiState` 并派发 `Intent`
+- `feature.stocktrend.domain`
+  定义 Entity、Error、Repository 接口与 UseCase
+- `feature.stocktrend.data`
+  处理远程请求、本地持久化和分析编排
+- `trend`
+  计算趋势状态、支撑/阻力线和突破/跌破信号
+
+## 代码入口点
+
+- 页面装配：[`composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt`](/Volumes/D/codex/KotlinProject/composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt)
+- 业务入口：[`composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`](/Volumes/D/codex/KotlinProject/composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt)
+- 数据编排：[`composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendRepositoryImpl.kt`](/Volumes/D/codex/KotlinProject/composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendRepositoryImpl.kt)
+- 状态流：[`composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`](/Volumes/D/codex/KotlinProject/composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt)
+
+## 数据流
+
+### Intent -> State / Effect
+
+- `Initialize`
+  加载已保存 symbols 和配置
+- `AddSymbol`
+  校验输入并写入本地 symbols
+- `RemoveSymbol`
+  删除本地 symbols 并收起对应展开项
+- `SaveConfig`
+  校验并保存 token / limit，成功后发出“配置已保存”效果
+- `AnalyzeAll`
+  标记全局刷新中，只拉取日 K summary 并回填结果
+- `ToggleExpand`
+  先切换展开状态；如果该股票详情尚未加载，则触发详情懒加载
+
+### Domain 流
+
+- `LoadSavedSymbolsUseCase`
+- `AddStockSymbolUseCase`
+- `RemoveStockSymbolUseCase`
+- `SaveStockTrendConfigUseCase`
+- `AnalyzeStockTrendsUseCase`
+- `LoadStockTrendDetailsUseCase`
+
+### Data 流
+
+1. 从 `Settings` 读取 symbols 与 config
+2. 点击“一键刷新”时，仅通过 Mairui HTTP API 获取日 K DTO
+3. DTO 映射为 `KLine`
+4. 调用 `ShortTermTrendAnalyzer.analyze`
+5. 将日 K 结果组装成 `StockTrendEntity.day`，周/30 分/5 分先保持未加载
+6. 展开某只股票时，再单独拉取 `WEEK/MIN_30/MIN_5`
+7. 将详情结果组装为 `StockTrendDetailEntity` 回填到对应 `StockTrendEntity`
+
+## 变更影响
+
+- 改股票代码格式规则会影响添加逻辑与相关测试
+- 改 `StockTrendConfig` 会影响本地存储、页面输入和分析请求参数
+- 改 `TrendConfig` 或算法阈值会直接改变展示结果与测试断言
+- 改 `UiState` 字段会影响 `App.kt` 三个页面及过滤交互
+- 改详情懒加载判定会影响展开行为、重复请求控制和局部 loading 提示
+- 改状态页展示规则会优先影响 presentation 映射，再影响 `App.kt` 的渲染结构
+
+## 验证
+
+已有验证：
+
+- UseCase 测试覆盖股票代码规范化与非法输入
+- UseCase 测试覆盖详情加载时的空 token 失败分支
+- ViewModel 测试覆盖初始化、添加股票、删除股票、保存配置、`AnalyzeAll` 成功/失败、`UiEffect` 发射，以及首次展开触发详情加载/再次展开不重复加载
+- ViewModel / presentation 测试覆盖初始化、添加股票、删除股票、保存配置、`AnalyzeAll` 成功/失败、`UiEffect` 发射以及状态页筛选/展示映射
+- Repository 测试覆盖本地 source 编排、日 K summary 请求、详情周期请求、远程失败映射和并发子任务异常收敛
+
+建议补强：
+
+- `AnalyzeAll` 成功/失败的状态迁移测试
+- 算法边界输入测试，例如不足 `minBars`、无 pivot、突破/跌破边界
+- 详情加载失败后的卡片级重试交互测试
+
+## 指标 / 可观测性
+
+- 当前没有埋点或日志文档化方案
+- 最近刷新时间通过 `lastUpdatedAt` 存在内存状态中，但没有持久化
+- 详情已加载结果目前只保存在内存态 `UiState` 中，不做跨会话缓存
+
+## 备注
+
+- 从架构意图看，该功能已经大体符合 Clean Architecture + MVI；`App.kt` 已收敛为宿主入口，页面 UI 已拆入 `feature.stocktrend.presentation.ui`，后续可继续细化共享组件与设计系统层
+- 代码 package 与物理目录现在都已按 feature 分层；后续接手时优先从 `feature/stocktrend` 目录树进入，再按 layer 定位

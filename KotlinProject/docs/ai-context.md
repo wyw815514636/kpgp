@@ -1,0 +1,117 @@
+# KotlinProject AI Context
+
+## 项目概览
+
+`KotlinProject` 是一个 Kotlin Multiplatform 项目，当前面向 Android、iOS 和 Desktop (JVM) 三端。仓库目前只有一个 Gradle 模块 `:composeApp`，共享 Compose UI、业务逻辑和数据访问；`iosApp` 作为 SwiftUI 宿主承载 iOS 启动入口。
+
+当前仓库已不再是纯模板工程，`composeApp` 中已经实现了一个“股票趋势分析控制台”功能，用于维护 A 股股票列表、保存 API Token/参数，并按多周期 K 线计算趋势与突破/跌破信号。
+
+## 技术栈
+
+- Kotlin `2.3.20`
+- Compose Multiplatform `1.10.3`
+- Android Gradle Plugin `8.11.2`
+- Kotlinx Serialization `1.9.0`
+- Ktor Client `3.3.1`
+- Multiplatform Settings `1.1.1`
+- Material 3
+- Kotlin Coroutines + Flow
+
+## 仓库结构
+
+```text
+.
+├── composeApp/        # 共享 KMP 模块，包含 Android/Desktop/iOS 共享代码与 Android 入口
+├── iosApp/            # iOS SwiftUI 宿主工程
+├── gradle/            # 版本目录与 wrapper
+├── docs/              # 项目接管与 AI 上下文文档
+├── build.gradle.kts   # 根项目插件声明
+└── settings.gradle.kts
+```
+
+## App / Module 地图
+
+### Apps
+
+- `composeApp`
+  共享 Compose Multiplatform 应用模块，承担 Android APK、Desktop 可执行程序、iOS Framework 输出。
+- `iosApp`
+  iOS 宿主工程，负责 Xcode 工程、SwiftUI 启动和集成共享 `ComposeApp` Framework。
+
+### 关键模块/能力
+
+- `feature.stocktrend`
+  当前最核心的业务功能，已按 `di / data / domain / presentation` 物理拆分到 `feature/stocktrend` 目录树。
+- `trend`
+  趋势分析算法与 K 线模型，供 `feature.stocktrend` 数据层/领域层组合使用。
+- 平台入口
+  Android `MainActivity`、Desktop `main.kt`、iOS `MainViewController.kt` + SwiftUI 宿主。
+
+## 核心功能地图
+
+- 股票趋势分析控制台
+  维护股票代码列表
+  保存 Mairui API Token 与拉取条数
+  “一键刷新”优先拉取并计算日 K
+  展开详情后按需拉取周/30 分/5 分 K 线并计算
+  在共享 Compose UI 中展示状态、股票管理、配置三个页面
+
+## 架构约束
+
+- 当前会话所有代码改动默认遵循 `android-clean-mvi`
+- 依赖方向应保持 `presentation -> domain -> data`
+- `domain` 不依赖 Android SDK
+- `presentation` 通过 `UseCase` 驱动状态变更，不直接触达数据实现
+- 页面状态使用 `UiState`
+- 一次性消息通过 `UiEffect`
+- DTO / Entity / UI 状态应明确分离
+
+## 代码事实与推断
+
+### 代码事实
+
+- `settings.gradle.kts` 当前只包含 `:composeApp`
+- `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend` 下已按 `di / data / domain / presentation` 拆分股票趋势功能源码
+- `composeApp/src/commonTest` 下已存在 UseCase、ViewModel、Repository、算法相关测试
+- `App.kt` 当前直接通过 `StockTrendModule.provideViewModel()` 组装依赖并渲染首页
+- 状态页的结果筛选、趋势文案和周期说明已下沉到 presentation，`App.kt` 更接近只做渲染与 Intent 分发
+- `App.kt` 当前已收敛为应用入口与宿主装配，状态页/股票管理页/配置页 UI 已拆到 `feature/stocktrend/presentation/ui`
+- 股票趋势状态页当前采用“两阶段加载”：`AnalyzeAll` 只回填日 K 结果，周/30 分/5 分详情在展开卡片时懒加载，并在当前会话内复用已加载结果
+- `composeApp/build.gradle.kts` 当前声明 Android、iOS Arm64/iOS Simulator Arm64、Desktop JVM 三个目标，并为不同平台接入 OkHttp / Darwin / CIO Ktor Client
+
+### 推断
+
+- 仓库仍处于单功能快速演进阶段，尚未拆分成独立 `core`、`domain`、`data` Gradle 模块，且共享业务代码仍偏向“单模块内按 package 分层”
+- iOS 目前主要作为共享 UI/逻辑的宿主接入，业务入口仍以 `composeApp` 为中心
+
+## 常用命令
+
+```bash
+./gradlew :composeApp:assembleDebug
+./gradlew :composeApp:run
+./gradlew :composeApp:allTests
+```
+
+iOS 运行方式：在 Xcode 中打开 [`iosApp`](../iosApp) 并运行。
+
+## 已知风险
+
+- `StockTrendViewModel` 当前不再在类内硬编码默认 `CoroutineScope/Dispatcher`，改为由装配层注入运行 scope 与时间提供器，便于测试与生命周期托管
+- `StockTrendModule` 直接 new `StockTrendRepositoryImpl()`，依赖注入还未抽象成可替换装配层
+- `trend` 包与 `feature.stocktrend` 包并存，未来如果功能继续扩张，可能需要更清晰的共享算法边界
+- 虽然股票趋势功能已完成 feature 目录拆分，但仍处于单 Gradle 模块内；若继续扩张，后续仍可能需要把共享能力上移到 `core` 或独立模块
+- 远程 API 依赖 Mairui 服务与用户 Token，可用性受外部网络与密钥影响
+
+## 当前接管目标
+
+- 为整个仓库建立持久化项目文档基线
+- 明确多平台入口、共享模块职责和股票趋势分析主流程
+- 降低后续继续按 Clean Architecture + MVI 演进时的重复扫描成本
+
+## 会话启动建议
+
+1. 先读本文件，把握仓库范围与核心模块
+2. 如果改动股票趋势功能，继续读 `docs/features/stock-trend-console.md`
+3. 如果改共享模块结构，读 `docs/apps/composeApp.md` 与 `docs/modules/stocktrend-shared.md`
+4. 若涉及 iOS 宿主接入，再读 `docs/apps/iosApp.md`
+5. 最后查看 `docs/refactor-log.md` 获取最近一次文档/改动记录
