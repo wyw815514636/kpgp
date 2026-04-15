@@ -130,6 +130,7 @@ internal class StockTrendRepositoryImpl(
 private fun StockTrendError.toReadableMessage(): String {
     return when (this) {
         StockTrendError.EmptySymbolList -> "empty_symbol_list"
+        StockTrendError.EmptySymbolInput -> "empty_symbol_input"
         StockTrendError.EmptyToken -> "empty_token"
         StockTrendError.InvalidSymbol -> "invalid_symbol"
         is StockTrendError.Network -> "network:${message}"

@@ -34,6 +34,7 @@ fun ColumnScope.StockTrendScreen(
     ) {
         when (state.page) {
             StockTrendPage.STATUS -> StatusPage(state = state, onIntent = onIntent)
+            StockTrendPage.TEMP -> TempAnalyzePage(state = state, onIntent = onIntent)
             StockTrendPage.SYMBOLS -> SymbolManagePage(state = state, onIntent = onIntent)
             StockTrendPage.CONFIG -> ConfigPage(state = state, onIntent = onIntent)
         }
@@ -57,6 +58,7 @@ fun ColumnScope.StockTrendScreen(
 private fun BottomPageNav(page: StockTrendPage, onIntent: (StockTrendIntent) -> Unit) {
     val pages = listOf(
         StockTrendPage.STATUS to "股票状态",
+        StockTrendPage.TEMP to "临时分析",
         StockTrendPage.SYMBOLS to "股票增删",
         StockTrendPage.CONFIG to "配置"
     )

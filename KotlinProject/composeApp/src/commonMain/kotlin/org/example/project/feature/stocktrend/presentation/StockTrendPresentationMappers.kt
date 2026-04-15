@@ -6,25 +6,41 @@ import org.example.project.trend.TrendAnalysisResult
 import kotlin.math.round
 
 val StockTrendUiState.filteredStatusCards: List<StockTrendStatusCardUi>
-    get() = resultItems
-        .asSequence()
-        .filter { item -> matchesFilter(item, signalFilter) }
-        .map { item ->
-            val dayTrendState = item.day.analysis?.trendState?.name ?: "UNKNOWN"
-            val isDetailLoading = detailLoadingSymbols.contains(item.symbol)
-            StockTrendStatusCardUi(
-                symbol = item.symbol,
-                trendLabel = toZhState(dayTrendState),
-                trendColorKey = dayTrendState.toTrendColorKey(),
-                dayText = buildTimeframeText(item.day),
-                weekText = buildDetailTimeframeText(item.week, isDetailLoading),
-                min30Text = buildDetailTimeframeText(item.min30, isDetailLoading),
-                min5Text = buildDetailTimeframeText(item.min5, isDetailLoading),
-                isExpanded = expandedSymbols.contains(item.symbol),
-                isDetailLoading = isDetailLoading
-            )
-        }
-        .toList()
+    get() = resultItems.toStatusCards(
+        expandedSymbols = expandedSymbols,
+        detailLoadingSymbols = detailLoadingSymbols,
+        filter = signalFilter
+    )
+
+val StockTrendUiState.tempStatusCards: List<StockTrendStatusCardUi>
+    get() = tempResultItems.toStatusCards(
+        expandedSymbols = tempExpandedSymbols,
+        detailLoadingSymbols = tempDetailLoadingSymbols,
+        filter = null
+    )
+
+private fun List<StockTrendEntity>.toStatusCards(
+    expandedSymbols: Set<String>,
+    detailLoadingSymbols: Set<String>,
+    filter: SignalFilter?
+): List<StockTrendStatusCardUi> = asSequence()
+    .filter { item -> filter == null || matchesFilter(item, filter) }
+    .map { item ->
+        val dayTrendState = item.day.analysis?.trendState?.name ?: "UNKNOWN"
+        val isDetailLoading = detailLoadingSymbols.contains(item.symbol)
+        StockTrendStatusCardUi(
+            symbol = item.symbol,
+            trendLabel = toZhState(dayTrendState),
+            trendColorKey = dayTrendState.toTrendColorKey(),
+            dayText = buildTimeframeText(item.day),
+            weekText = buildDetailTimeframeText(item.week, isDetailLoading),
+            min30Text = buildDetailTimeframeText(item.min30, isDetailLoading),
+            min5Text = buildDetailTimeframeText(item.min5, isDetailLoading),
+            isExpanded = expandedSymbols.contains(item.symbol),
+            isDetailLoading = isDetailLoading
+        )
+    }
+    .toList()
 
 private fun matchesFilter(item: StockTrendEntity, filter: SignalFilter): Boolean {
     return when (filter) {

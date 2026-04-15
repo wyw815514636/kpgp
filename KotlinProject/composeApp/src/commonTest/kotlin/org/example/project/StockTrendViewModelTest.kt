@@ -12,6 +12,7 @@ import org.example.project.feature.stocktrend.domain.AnalyzeStockTrendsUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
 import org.example.project.feature.stocktrend.domain.LoadSavedSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.LoadStockTrendDetailsUseCase
+import org.example.project.feature.stocktrend.domain.ParseTemporarySymbolsUseCase
 import org.example.project.feature.stocktrend.domain.RemoveStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.SaveStockTrendConfigUseCase
 import org.example.project.feature.stocktrend.domain.KTimeframe
@@ -185,6 +186,61 @@ class StockTrendViewModelTest {
     }
 
     @Test
+    fun analyzeTemporarySymbols_successStoresTemporaryResultsWithoutTouchingSavedSymbols() = runTest {
+        val trends = listOf(sampleTrendEntity(withDetails = false))
+        val repository = FakeRepository(
+            initialSymbols = listOf("000001.SZ"),
+            initialConfig = StockTrendConfig(token = "saved-token", limit = 60),
+            analyzeResult = DomainResult.Success(trends)
+        )
+        val viewModel = buildViewModel(repository, this, nowProvider = { 5678L })
+
+        viewModel.onIntent(StockTrendIntent.Initialize)
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.UpdateTempInputSymbols("600149.SH, 002565.SZ"))
+        viewModel.onIntent(StockTrendIntent.AnalyzeTemporarySymbols)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("000001.SZ"), state.symbols)
+        assertEquals(trends, state.tempResultItems)
+        assertEquals(5678L, state.tempLastUpdatedAt)
+        assertTrue(!state.tempIsLoading)
+        assertEquals(listOf("600149.SH", "002565.SZ"), repository.analyzeRequest?.symbols)
+    }
+
+    @Test
+    fun toggleTempExpand_loadsDetailsOnlyOnceForTemporaryResults() = runTest {
+        val trends = listOf(sampleTrendEntity(withDetails = false))
+        val details = sampleDetailEntity()
+        val repository = FakeRepository(
+            initialConfig = StockTrendConfig(token = "saved-token", limit = 60),
+            analyzeResult = DomainResult.Success(trends),
+            detailResult = DomainResult.Success(details)
+        )
+        val viewModel = buildViewModel(repository, this)
+
+        viewModel.onIntent(StockTrendIntent.Initialize)
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.UpdateTempInputSymbols("600149.SH"))
+        viewModel.onIntent(StockTrendIntent.AnalyzeTemporarySymbols)
+        advanceUntilIdle()
+
+        viewModel.onIntent(StockTrendIntent.ToggleTempExpand("600149.SH"))
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.ToggleTempExpand("600149.SH"))
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.ToggleTempExpand("600149.SH"))
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, repository.detailRequests.size)
+        assertEquals(details.week, state.tempResultItems.first().week)
+        assertTrue("600149.SH" in state.tempExpandedSymbols)
+        assertTrue("600149.SH" !in state.tempDetailLoadingSymbols)
+    }
+
+    @Test
     fun filteredStatusCards_mapsAndFiltersForPresentation() = runTest {
         val upItem = sampleTrendEntity()
         val downItem = sampleTrendEntity(
@@ -235,6 +291,7 @@ class StockTrendViewModelTest {
             removeStockSymbolUseCase = RemoveStockSymbolUseCase(repository),
             analyzeStockTrendsUseCase = AnalyzeStockTrendsUseCase(repository),
             loadStockTrendDetailsUseCase = LoadStockTrendDetailsUseCase(repository),
+            parseTemporarySymbolsUseCase = ParseTemporarySymbolsUseCase(),
             saveStockTrendConfigUseCase = SaveStockTrendConfigUseCase(repository),
             scope = scope,
             nowProvider = nowProvider

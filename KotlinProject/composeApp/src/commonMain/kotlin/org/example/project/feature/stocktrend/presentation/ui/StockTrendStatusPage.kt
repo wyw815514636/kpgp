@@ -49,16 +49,11 @@ internal fun StatusPage(state: StockTrendUiState, onIntent: (StockTrendIntent) -
     SignalFilterBar(selected = state.signalFilter, onIntent = onIntent)
     val filteredItems = state.filteredStatusCards
 
-    if (filteredItems.isEmpty()) {
-        Text("暂无计算结果。请先到“股票增删”页添加股票，再点击计算。")
-        return
-    }
-    filteredItems.forEach { item ->
-        StockTrendCard(
-            item = item,
-            onToggle = { onIntent(StockTrendIntent.ToggleExpand(item.symbol)) }
-        )
-    }
+    ResultCardList(
+        items = filteredItems,
+        emptyText = "暂无计算结果。请先到“股票增删”页添加股票，再点击计算。",
+        onToggle = { onIntent(StockTrendIntent.ToggleExpand(it)) }
+    )
 }
 
 @Composable
@@ -100,7 +95,25 @@ private fun FilterButton(label: String, active: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun StockTrendCard(item: StockTrendStatusCardUi, onToggle: () -> Unit) {
+internal fun ResultCardList(
+    items: List<StockTrendStatusCardUi>,
+    emptyText: String,
+    onToggle: (String) -> Unit
+) {
+    if (items.isEmpty()) {
+        Text(emptyText)
+        return
+    }
+    items.forEach { item ->
+        StockTrendCard(
+            item = item,
+            onToggle = { onToggle(item.symbol) }
+        )
+    }
+}
+
+@Composable
+internal fun StockTrendCard(item: StockTrendStatusCardUi, onToggle: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()

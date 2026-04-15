@@ -1,5 +1,51 @@
 # Refactor Log
 
+## 2026-04-15
+
+- 任务：新增股票趋势“临时分析”tab，支持一次性输入多个股票代码并展开详情
+- 修改：
+  新增 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/TempAnalyzePage.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendRepositoryImpl.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendModels.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendContract.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendPresentationMappers.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendScreen.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendStatusPage.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  更新 `docs/ai-context.md`
+  更新 `docs/modules/stocktrend-shared.md`
+  更新 `docs/features/stock-trend-console.md`
+  追加 `docs/refactor-log.md`
+- 影响文件：
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/TempAnalyzePage.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendRepositoryImpl.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendModels.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendContract.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendPresentationMappers.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendScreen.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendStatusPage.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  `docs/ai-context.md`
+  `docs/modules/stocktrend-shared.md`
+  `docs/features/stock-trend-console.md`
+  `docs/refactor-log.md`
+- 验证：
+  执行 `JAVA_HOME=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home PATH=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home/bin:$PATH ./gradlew :composeApp:jvmTest`
+  结果 `BUILD SUCCESSFUL`
+- 风险：
+  临时分析页当前复用全局 `errorMessage`，正式状态页与临时分析页的错误提示尚未彻底隔离
+  临时分析页当前没有单独的信号筛选能力，和正式状态页相比交互仍偏轻
+- 下一步：
+  如需继续打磨体验，可补临时分析页的筛选能力，以及局部错误提示/重试入口
+
 ## 2026-04-12
 
 - 任务：优化股票趋势“一键刷新”速度，改为日 K summary + 详情懒加载

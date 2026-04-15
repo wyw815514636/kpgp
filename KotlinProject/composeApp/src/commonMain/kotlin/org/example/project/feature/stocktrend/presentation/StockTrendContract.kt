@@ -4,6 +4,7 @@ import org.example.project.feature.stocktrend.domain.StockTrendEntity
 
 enum class StockTrendPage {
     STATUS,
+    TEMP,
     SYMBOLS,
     CONFIG
 }
@@ -26,6 +27,12 @@ data class StockTrendUiState(
     val isLoading: Boolean = false,
     val lastUpdatedAt: Long? = null,
     val resultItems: List<StockTrendEntity> = emptyList(),
+    val tempInputSymbols: String = "",
+    val tempExpandedSymbols: Set<String> = emptySet(),
+    val tempDetailLoadingSymbols: Set<String> = emptySet(),
+    val tempIsLoading: Boolean = false,
+    val tempLastUpdatedAt: Long? = null,
+    val tempResultItems: List<StockTrendEntity> = emptyList(),
     val errorMessage: String? = null
 )
 
@@ -52,14 +59,17 @@ sealed interface StockTrendIntent {
     data object Initialize : StockTrendIntent
     data class SwitchPage(val page: StockTrendPage) : StockTrendIntent
     data class ToggleExpand(val symbol: String) : StockTrendIntent
+    data class ToggleTempExpand(val symbol: String) : StockTrendIntent
     data class UpdateSignalFilter(val filter: SignalFilter) : StockTrendIntent
     data class UpdateInputSymbol(val value: String) : StockTrendIntent
+    data class UpdateTempInputSymbols(val value: String) : StockTrendIntent
     data class UpdateToken(val value: String) : StockTrendIntent
     data class UpdateLimit(val value: String) : StockTrendIntent
     data object SaveConfig : StockTrendIntent
     data object AddSymbol : StockTrendIntent
     data class RemoveSymbol(val symbol: String) : StockTrendIntent
     data object AnalyzeAll : StockTrendIntent
+    data object AnalyzeTemporarySymbols : StockTrendIntent
 }
 
 sealed interface StockTrendEffect {

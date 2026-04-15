@@ -6,7 +6,7 @@ class LoadSavedSymbolsUseCase(private val repository: StockTrendRepository) {
 
 class AddStockSymbolUseCase(private val repository: StockTrendRepository) {
     suspend operator fun invoke(rawSymbol: String): DomainResult<List<String>> {
-        val normalized = normalizeSymbol(rawSymbol) ?: return DomainResult.Failure(StockTrendError.InvalidSymbol)
+        val normalized = normalizeStockSymbol(rawSymbol) ?: return DomainResult.Failure(StockTrendError.InvalidSymbol)
         return repository.addSymbol(normalized)
     }
 }
@@ -29,6 +29,26 @@ class AnalyzeStockTrendsUseCase(private val repository: StockTrendRepository) {
             return DomainResult.Failure(StockTrendError.EmptyToken)
         }
         return repository.analyzeSymbols(symbols = symbols, params = params)
+    }
+}
+
+class ParseTemporarySymbolsUseCase {
+    suspend operator fun invoke(rawInput: String): DomainResult<List<String>> {
+        val candidates = rawInput
+            .split(Regex("[\\s,，、;；]+"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (candidates.isEmpty()) {
+            return DomainResult.Failure(StockTrendError.EmptySymbolInput)
+        }
+
+        val normalized = mutableListOf<String>()
+        for (candidate in candidates) {
+            val symbol = normalizeStockSymbol(candidate)
+                ?: return DomainResult.Failure(StockTrendError.InvalidSymbol)
+            normalized += symbol
+        }
+        return DomainResult.Success(normalized.distinct())
     }
 }
 
@@ -56,7 +76,7 @@ class SaveStockTrendConfigUseCase(private val repository: StockTrendRepository) 
     }
 }
 
-private fun normalizeSymbol(raw: String): String? {
+internal fun normalizeStockSymbol(raw: String): String? {
     val candidate = raw.trim().uppercase()
     if (!Regex("^[0-9]{6}\\.(SZ|SH)$").matches(candidate)) {
         return null

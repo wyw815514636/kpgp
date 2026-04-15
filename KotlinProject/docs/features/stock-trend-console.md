@@ -17,12 +17,15 @@
 6. 页面展示趋势状态、突破/跌破信号，并支持按信号筛选
 7. 用户展开某只股票时，再按需拉取周 K / 30 分 K / 5 分 K 详情
 8. 详情加载成功后保留在当前内存状态中，再次展开时直接复用
+9. 用户也可以在“临时分析”页一次输入一个或多个股票代码，直接生成临时结果
+10. 临时结果支持和正式结果相同的详情展开懒加载，但不会写入已保存股票列表
 
 ## 范围
 
 包含：
 
 - 股票代码输入与校验
+- 临时股票代码批量解析与去重
 - 本地保存 symbols/token/limit
 - 多周期 K 线远程请求
 - 趋势状态与信号分析
@@ -40,11 +43,11 @@
 - `App.kt`
   当前主要承担应用入口、主题宿主与 effect 收集，页面容器和子页面 UI 已拆到 `feature.stocktrend.presentation.ui`
 - `feature.stocktrend.presentation`
-  定义 MVI 状态流与 ViewModel，并负责状态页卡片筛选、趋势徽标和周期结果文案的展示映射
+  定义 MVI 状态流与 ViewModel，并负责状态页/临时分析页的卡片展示映射、趋势徽标和周期结果文案
 - `feature.stocktrend.presentation.ui`
-  承载状态页、股票管理页、配置页和页面导航 UI，只消费 `UiState` 并派发 `Intent`
+  承载状态页、临时分析页、股票管理页、配置页和页面导航 UI，只消费 `UiState` 并派发 `Intent`
 - `feature.stocktrend.domain`
-  定义 Entity、Error、Repository 接口与 UseCase
+  定义 Entity、Error、Repository 接口与 UseCase，包括临时输入解析 UseCase
 - `feature.stocktrend.data`
   处理远程请求、本地持久化和分析编排
 - `trend`
@@ -73,6 +76,12 @@
   标记全局刷新中，只拉取日 K summary 并回填结果
 - `ToggleExpand`
   先切换展开状态；如果该股票详情尚未加载，则触发详情懒加载
+- `UpdateTempInputSymbols`
+  更新临时分析页的多股票输入文本
+- `AnalyzeTemporarySymbols`
+  解析临时输入、规范化并去重后，复用现有分析链路生成临时结果
+- `ToggleTempExpand`
+  管理临时结果卡片展开；若详情尚未加载，则触发临时结果详情懒加载
 
 ### Domain 流
 
@@ -82,6 +91,7 @@
 - `SaveStockTrendConfigUseCase`
 - `AnalyzeStockTrendsUseCase`
 - `LoadStockTrendDetailsUseCase`
+- `ParseTemporarySymbolsUseCase`
 
 ### Data 流
 
@@ -92,13 +102,17 @@
 5. 将日 K 结果组装成 `StockTrendEntity.day`，周/30 分/5 分先保持未加载
 6. 展开某只股票时，再单独拉取 `WEEK/MIN_30/MIN_5`
 7. 将详情结果组装为 `StockTrendDetailEntity` 回填到对应 `StockTrendEntity`
+8. 临时分析页先通过 `ParseTemporarySymbolsUseCase` 把多股票输入拆分、规范化并去重
+9. 临时分析成功后写入临时结果状态，而不是本地保存的 symbols 列表
+10. 临时结果展开详情时，仍复用同一条详情加载链路
 
 ## 变更影响
 
 - 改股票代码格式规则会影响添加逻辑与相关测试
 - 改 `StockTrendConfig` 会影响本地存储、页面输入和分析请求参数
+- 改临时输入分隔/规范化规则会影响 `ParseTemporarySymbolsUseCase`、临时页交互与相关测试
 - 改 `TrendConfig` 或算法阈值会直接改变展示结果与测试断言
-- 改 `UiState` 字段会影响 `App.kt` 三个页面及过滤交互
+- 改 `UiState` 字段会影响 `App.kt` 四个页面及过滤交互
 - 改详情懒加载判定会影响展开行为、重复请求控制和局部 loading 提示
 - 改状态页展示规则会优先影响 presentation 映射，再影响 `App.kt` 的渲染结构
 
@@ -107,8 +121,9 @@
 已有验证：
 
 - UseCase 测试覆盖股票代码规范化与非法输入
+- UseCase 测试覆盖临时多股票输入的分隔、规范化、去重与空输入失败
 - UseCase 测试覆盖详情加载时的空 token 失败分支
-- ViewModel 测试覆盖初始化、添加股票、删除股票、保存配置、`AnalyzeAll` 成功/失败、`UiEffect` 发射，以及首次展开触发详情加载/再次展开不重复加载
+- ViewModel 测试覆盖初始化、添加股票、删除股票、保存配置、`AnalyzeAll` 成功/失败、`UiEffect` 发射，以及正式结果/临时结果首次展开触发详情加载且再次展开不重复加载
 - ViewModel / presentation 测试覆盖初始化、添加股票、删除股票、保存配置、`AnalyzeAll` 成功/失败、`UiEffect` 发射以及状态页筛选/展示映射
 - Repository 测试覆盖本地 source 编排、日 K summary 请求、详情周期请求、远程失败映射和并发子任务异常收敛
 
@@ -122,7 +137,7 @@
 
 - 当前没有埋点或日志文档化方案
 - 最近刷新时间通过 `lastUpdatedAt` 存在内存状态中，但没有持久化
-- 详情已加载结果目前只保存在内存态 `UiState` 中，不做跨会话缓存
+- 详情已加载结果目前只保存在内存态 `UiState` 中，不做跨会话缓存；临时分析结果同样只存在内存中
 
 ## 备注
 

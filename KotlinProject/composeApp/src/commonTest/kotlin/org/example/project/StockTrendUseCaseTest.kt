@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
 import org.example.project.feature.stocktrend.domain.LoadStockTrendDetailsUseCase
+import org.example.project.feature.stocktrend.domain.ParseTemporarySymbolsUseCase
 import org.example.project.feature.stocktrend.domain.StockApiParams
 import org.example.project.feature.stocktrend.domain.StockTrendConfig
 import org.example.project.feature.stocktrend.domain.StockTrendDetailEntity
@@ -47,6 +48,26 @@ class StockTrendUseCaseTest {
 
         val failure = assertIs<DomainResult.Failure>(result)
         assertEquals(StockTrendError.EmptyToken, failure.error)
+    }
+
+    @Test
+    fun parseTemporarySymbols_successWithMultiSeparatorAndDistinct() = runTest {
+        val useCase = ParseTemporarySymbolsUseCase()
+
+        val result = useCase("600149.sh, 002565.sz\n600149.SH  000001.sz")
+
+        val success = assertIs<DomainResult.Success<List<String>>>(result)
+        assertEquals(listOf("600149.SH", "002565.SZ", "000001.SZ"), success.value)
+    }
+
+    @Test
+    fun parseTemporarySymbols_failWhenInputEmpty() = runTest {
+        val useCase = ParseTemporarySymbolsUseCase()
+
+        val result = useCase("   \n ， ")
+
+        val failure = assertIs<DomainResult.Failure>(result)
+        assertEquals(StockTrendError.EmptySymbolInput, failure.error)
     }
 
     private class FakeRepository : StockTrendRepository {

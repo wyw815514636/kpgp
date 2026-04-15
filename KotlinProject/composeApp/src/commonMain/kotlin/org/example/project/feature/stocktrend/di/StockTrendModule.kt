@@ -9,6 +9,7 @@ import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.AnalyzeStockTrendsUseCase
 import org.example.project.feature.stocktrend.domain.LoadSavedSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.LoadStockTrendDetailsUseCase
+import org.example.project.feature.stocktrend.domain.ParseTemporarySymbolsUseCase
 import org.example.project.feature.stocktrend.domain.RemoveStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.SaveStockTrendConfigUseCase
 import org.example.project.feature.stocktrend.presentation.StockTrendIntent
@@ -23,6 +24,7 @@ object StockTrendModule {
             removeStockSymbolUseCase = RemoveStockSymbolUseCase(repository),
             analyzeStockTrendsUseCase = AnalyzeStockTrendsUseCase(repository),
             loadStockTrendDetailsUseCase = LoadStockTrendDetailsUseCase(repository),
+            parseTemporarySymbolsUseCase = ParseTemporarySymbolsUseCase(),
             saveStockTrendConfigUseCase = SaveStockTrendConfigUseCase(repository),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             nowProvider = ::getTimeMillis

@@ -53,8 +53,9 @@
   维护股票代码列表
   保存 Mairui API Token 与拉取条数
   “一键刷新”优先拉取并计算日 K
+  支持在临时分析页输入一次性股票代码并独立计算
   展开详情后按需拉取周/30 分/5 分 K 线并计算
-  在共享 Compose UI 中展示状态、股票管理、配置三个页面
+  在共享 Compose UI 中展示状态、临时分析、股票管理、配置四个页面
 
 ## 架构约束
 
@@ -76,6 +77,7 @@
 - `App.kt` 当前直接通过 `StockTrendModule.provideViewModel()` 组装依赖并渲染首页
 - 状态页的结果筛选、趋势文案和周期说明已下沉到 presentation，`App.kt` 更接近只做渲染与 Intent 分发
 - `App.kt` 当前已收敛为应用入口与宿主装配，状态页/股票管理页/配置页 UI 已拆到 `feature/stocktrend/presentation/ui`
+- 股票趋势功能当前额外提供“临时分析”tab，可输入多个一次性股票代码做独立分析；结果与详情展开只保存在临时 `UiState`，不会写入已保存 symbols
 - 股票趋势状态页当前采用“两阶段加载”：`AnalyzeAll` 只回填日 K 结果，周/30 分/5 分详情在展开卡片时懒加载，并在当前会话内复用已加载结果
 - `composeApp/build.gradle.kts` 当前声明 Android、iOS Arm64/iOS Simulator Arm64、Desktop JVM 三个目标，并为不同平台接入 OkHttp / Darwin / CIO Ktor Client
 

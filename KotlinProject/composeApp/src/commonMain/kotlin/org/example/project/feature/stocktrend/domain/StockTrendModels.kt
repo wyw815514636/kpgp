@@ -48,6 +48,7 @@ data class StockTrendPrefsEntity(
 sealed interface StockTrendError {
     data object InvalidSymbol : StockTrendError
     data object EmptySymbolList : StockTrendError
+    data object EmptySymbolInput : StockTrendError
     data object EmptyToken : StockTrendError
     data class Network(val message: String) : StockTrendError
     data class Unexpected(val message: String) : StockTrendError
