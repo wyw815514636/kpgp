@@ -78,8 +78,26 @@ class SaveStockTrendConfigUseCase(private val repository: StockTrendRepository) 
 
 internal fun normalizeStockSymbol(raw: String): String? {
     val candidate = raw.trim().uppercase()
-    if (!Regex("^[0-9]{6}\\.(SZ|SH)$").matches(candidate)) {
-        return null
+    val digitsOnly = Regex("^\\d{6}$")
+    if (digitsOnly.matches(candidate)) {
+        return inferMarketSuffix(candidate)?.let { "$candidate.$it" }
     }
-    return candidate
+
+    val match = Regex("^(\\d{6})\\.(SZ|SH)$").matchEntire(candidate) ?: return null
+    val code = match.groupValues[1]
+    val suffix = match.groupValues[2]
+    val inferredSuffix = inferMarketSuffix(code) ?: return null
+    return if (suffix == inferredSuffix) candidate else null
+}
+
+private fun inferMarketSuffix(code: String): String? {
+    return when {
+        code.startsWith("600") || code.startsWith("601") || code.startsWith("603") || code.startsWith("605") -> "SH"
+        code.startsWith("000") -> "SZ"
+        code.startsWith("001") -> {
+            if (code in "001200".."001999") "SZ" else null
+        }
+        code.startsWith("002") || code.startsWith("003") || code.startsWith("004") -> "SZ"
+        else -> null
+    }
 }

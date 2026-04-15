@@ -21,7 +21,7 @@ internal fun TempAnalyzePage(state: StockTrendUiState, onIntent: (StockTrendInte
         onValueChange = { onIntent(StockTrendIntent.UpdateTempInputSymbols(it)) },
         modifier = Modifier.fillMaxWidth(),
         label = { Text("临时股票代码") },
-        placeholder = { Text("支持换行、空格、逗号\n如: 600149.SH, 002565.SZ") }
+        placeholder = { Text("支持换行、空格、逗号\n如: 600000, 000001") }
     )
 
     Row(
@@ -42,7 +42,7 @@ internal fun TempAnalyzePage(state: StockTrendUiState, onIntent: (StockTrendInte
     }
 
     Text(
-        text = "输入的股票代码只在本次临时分析中使用，不会保存到“股票增删”列表。",
+        text = "支持直接输入 6 位沪深主板代码，确认后自动补 .SH / .SZ；输入内容只在本次临时分析中使用，不会保存到“股票增删”列表。",
         style = MaterialTheme.typography.bodySmall
     )
 

@@ -41,7 +41,9 @@
 
 ## 内部规则
 
-- 输入股票代码必须规范成 `6 位数字 + .SH/.SZ`
+- 输入股票代码支持直接输入 `6 位数字`，确认时按沪深主板规则自动补 `.SH/.SZ`
+- 上交所主板仅接受 `600/601/603/605`；深交所主板仅接受 `000`、`001200-001999`、`002/003/004`
+- 已带 `.SH/.SZ` 的输入仍可接受，但必须与代码前缀推断出的交易所后缀一致
 - 临时分析页支持一次输入多个股票代码，分隔符可为换行、空格、中英文逗号或分号
 - Domain 使用 `DomainResult` + `StockTrendError` 传播业务结果
 - Presentation 使用 `StockTrendUiState`、`StockTrendIntent`、`StockTrendEffect`
@@ -70,6 +72,7 @@
 ## 常见改动路径
 
 - 增加新的校验规则：改 domain use case
+- 调整股票代码所属市场推断：改 `normalizeStockSymbol`
 - 调整 API 参数或本地存储：改 data
 - 增加页面交互：优先改 presentation / `presentation.ui`，必要时再动 `App.kt`
 - 增加临时分析相关规则：优先改 `ParseTemporarySymbolsUseCase`、`StockTrendViewModel` 与 `TempAnalyzePage`

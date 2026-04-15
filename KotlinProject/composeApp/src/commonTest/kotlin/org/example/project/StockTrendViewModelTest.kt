@@ -47,7 +47,7 @@ class StockTrendViewModelTest {
 
         viewModel.onIntent(StockTrendIntent.Initialize)
         advanceUntilIdle()
-        viewModel.onIntent(StockTrendIntent.UpdateInputSymbol("600149.SH"))
+        viewModel.onIntent(StockTrendIntent.UpdateInputSymbol("600149"))
         viewModel.onIntent(StockTrendIntent.AddSymbol)
         advanceUntilIdle()
 
@@ -197,7 +197,7 @@ class StockTrendViewModelTest {
 
         viewModel.onIntent(StockTrendIntent.Initialize)
         advanceUntilIdle()
-        viewModel.onIntent(StockTrendIntent.UpdateTempInputSymbols("600149.SH, 002565.SZ"))
+        viewModel.onIntent(StockTrendIntent.UpdateTempInputSymbols("600149, 002565"))
         viewModel.onIntent(StockTrendIntent.AnalyzeTemporarySymbols)
         advanceUntilIdle()
 

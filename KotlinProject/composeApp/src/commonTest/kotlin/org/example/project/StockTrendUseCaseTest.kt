@@ -20,20 +20,50 @@ import kotlin.test.assertIs
 
 class StockTrendUseCaseTest {
     @Test
-    fun addSymbol_successWithNormalize() = runTest {
+    fun addSymbol_successWithAutoSuffixForShanghaiMainBoard() = runTest {
         val repository = FakeRepository()
         val useCase = AddStockSymbolUseCase(repository)
-        val result = useCase("600149.sh")
+        val result = useCase("600149")
 
         val success = assertIs<DomainResult.Success<List<String>>>(result)
         assertEquals(listOf("600149.SH"), success.value)
     }
 
     @Test
-    fun addSymbol_failWhenFormatInvalid() = runTest {
+    fun addSymbol_successWithAutoSuffixForShenzhenMainBoard() = runTest {
         val repository = FakeRepository()
         val useCase = AddStockSymbolUseCase(repository)
-        val result = useCase("ABC")
+        val result = useCase("001289")
+
+        val success = assertIs<DomainResult.Success<List<String>>>(result)
+        assertEquals(listOf("001289.SZ"), success.value)
+    }
+
+    @Test
+    fun addSymbol_failWhenSuffixDoesNotMatchBoard() = runTest {
+        val repository = FakeRepository()
+        val useCase = AddStockSymbolUseCase(repository)
+        val result = useCase("600149.SZ")
+
+        val failure = assertIs<DomainResult.Failure>(result)
+        assertEquals(StockTrendError.InvalidSymbol, failure.error)
+    }
+
+    @Test
+    fun addSymbol_failWhenNotMainBoardCode() = runTest {
+        val repository = FakeRepository()
+        val useCase = AddStockSymbolUseCase(repository)
+        val result = useCase("300750")
+
+        val failure = assertIs<DomainResult.Failure>(result)
+        assertEquals(StockTrendError.InvalidSymbol, failure.error)
+    }
+
+    @Test
+    fun addSymbol_failWhenShenzhenDepositaryReceiptRange() = runTest {
+        val repository = FakeRepository()
+        val useCase = AddStockSymbolUseCase(repository)
+        val result = useCase("001050")
 
         val failure = assertIs<DomainResult.Failure>(result)
         assertEquals(StockTrendError.InvalidSymbol, failure.error)
@@ -54,7 +84,7 @@ class StockTrendUseCaseTest {
     fun parseTemporarySymbols_successWithMultiSeparatorAndDistinct() = runTest {
         val useCase = ParseTemporarySymbolsUseCase()
 
-        val result = useCase("600149.sh, 002565.sz\n600149.SH  000001.sz")
+        val result = useCase("600149, 002565.sz\n600149.SH  000001")
 
         val success = assertIs<DomainResult.Success<List<String>>>(result)
         assertEquals(listOf("600149.SH", "002565.SZ", "000001.SZ"), success.value)

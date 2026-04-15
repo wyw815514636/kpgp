@@ -2,6 +2,40 @@
 
 ## 2026-04-15
 
+- 任务：简化股票代码输入，确认时按沪深主板规则自动补 `.SH/.SZ`
+- 修改：
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendSymbolManagePage.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/TempAnalyzePage.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  更新 `docs/ai-context.md`
+  更新 `docs/modules/stocktrend-shared.md`
+  更新 `docs/features/stock-trend-console.md`
+  追加 `docs/refactor-log.md`
+- 影响文件：
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendSymbolManagePage.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/TempAnalyzePage.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  `docs/ai-context.md`
+  `docs/modules/stocktrend-shared.md`
+  `docs/features/stock-trend-console.md`
+  `docs/refactor-log.md`
+- 验证：
+  执行 `JAVA_HOME=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home PATH=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home/bin:$PATH ./gradlew :composeApp:jvmTest`
+  结果 `BUILD SUCCESSFUL`
+- 风险：
+  当前股票代码自动补全规则只覆盖沪深主板；若后续要支持创业板、科创板或 ETF，需要显式扩展 domain 规则与错误文案
+  自动补全发生在“确认时”而不是输入过程中，输入框内不会实时回显标准化后的 `.SH/.SZ`
+- 下一步：
+  如需继续优化体验，可在输入框旁增加“标准化预览”或更细粒度的非法代码提示
+
+## 2026-04-15
+
 - 任务：新增股票趋势“临时分析”tab，支持一次性输入多个股票代码并展开详情
 - 修改：
   新增 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/TempAnalyzePage.kt`

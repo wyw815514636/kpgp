@@ -298,7 +298,7 @@ class StockTrendViewModel(
             StockTrendError.EmptySymbolList -> "请先添加股票代码"
             StockTrendError.EmptySymbolInput -> "请先输入股票代码"
             StockTrendError.EmptyToken -> "请先输入 Token"
-            StockTrendError.InvalidSymbol -> "股票代码格式应为 600149.SH 或 002565.SZ"
+            StockTrendError.InvalidSymbol -> "请输入沪深主板股票代码，可直接输入 6 位数字"
             is StockTrendError.Network -> "网络错误: ${error.message}"
             is StockTrendError.Unexpected -> "未知错误: ${error.message}"
         }

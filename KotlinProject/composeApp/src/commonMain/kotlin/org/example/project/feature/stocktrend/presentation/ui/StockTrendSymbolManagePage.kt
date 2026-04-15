@@ -31,7 +31,7 @@ internal fun SymbolManagePage(state: StockTrendUiState, onIntent: (StockTrendInt
             onValueChange = { onIntent(StockTrendIntent.UpdateInputSymbol(it)) },
             modifier = Modifier.weight(1f),
             label = { Text("股票代码") },
-            placeholder = { Text("600149.SH / 002565.SZ") },
+            placeholder = { Text("600000 / 000001") },
             singleLine = true
         )
         Spacer(Modifier.width(8.dp))
@@ -74,5 +74,5 @@ internal fun SymbolManagePage(state: StockTrendUiState, onIntent: (StockTrendInt
             }
         }
     }
-    Text("点击代码可删除", style = MaterialTheme.typography.bodySmall)
+    Text("支持直接输入 6 位沪深主板代码，确认后自动补 .SH / .SZ；点击代码可删除", style = MaterialTheme.typography.bodySmall)
 }
