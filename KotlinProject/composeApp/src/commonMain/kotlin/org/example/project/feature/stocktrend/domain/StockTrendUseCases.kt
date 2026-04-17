@@ -80,17 +80,25 @@ internal fun normalizeStockSymbol(raw: String): String? {
     val candidate = raw.trim().uppercase()
     val digitsOnly = Regex("^\\d{6}$")
     if (digitsOnly.matches(candidate)) {
-        return inferMarketSuffix(candidate)?.let { "$candidate.$it" }
+        return inferMainBoardMarketSuffix(candidate)?.let { "$candidate.$it" }
     }
 
     val match = Regex("^(\\d{6})\\.(SZ|SH)$").matchEntire(candidate) ?: return null
     val code = match.groupValues[1]
     val suffix = match.groupValues[2]
-    val inferredSuffix = inferMarketSuffix(code) ?: return null
+    val inferredSuffix = inferMainBoardMarketSuffix(code) ?: return null
     return if (suffix == inferredSuffix) candidate else null
 }
 
-private fun inferMarketSuffix(code: String): String? {
+internal fun normalizeMainBoardSymbol(code: String): String? {
+    return inferMainBoardMarketSuffix(code)?.let { "${code.trim().uppercase()}.$it" }
+}
+
+internal fun isMainBoardCode(code: String): Boolean {
+    return inferMainBoardMarketSuffix(code.trim().uppercase()) != null
+}
+
+private fun inferMainBoardMarketSuffix(code: String): String? {
     return when {
         code.startsWith("600") || code.startsWith("601") || code.startsWith("603") || code.startsWith("605") -> "SH"
         code.startsWith("000") -> "SZ"

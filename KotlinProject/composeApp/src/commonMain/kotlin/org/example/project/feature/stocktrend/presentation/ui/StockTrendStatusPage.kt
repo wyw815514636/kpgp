@@ -147,7 +147,7 @@ internal fun StockTrendCard(item: StockTrendStatusCardUi, onToggle: () -> Unit) 
 }
 
 @Composable
-private fun TrendBadge(label: String, colorKey: TrendColorKey) {
+internal fun TrendBadge(label: String, colorKey: TrendColorKey) {
     val color = when (colorKey) {
         TrendColorKey.UP -> Color(0xFF1B8F3A)
         TrendColorKey.DOWN -> Color(0xFFC62828)

@@ -1,5 +1,61 @@
 # Refactor Log
 
+## 2026-04-17
+
+- 任务：新增短线 5 天龙头池 tab，支持本地缓存、手动刷新与实际数量展示
+- 修改：
+  新增 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/LeaderPoolRepository.kt`
+  新增 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/LeaderPoolUseCases.kt`
+  新增 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/LeaderPoolDataSources.kt`
+  新增 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/LeaderPoolRepositoryImpl.kt`
+  新增 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/LeaderPoolPage.kt`
+  新增 `composeApp/src/commonTest/kotlin/org/example/project/LeaderPoolRepositoryTest.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendModels.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendDataSources.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendContract.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendPresentationMappers.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendScreen.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendStatusPage.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  更新 `docs/ai-context.md`
+  更新 `docs/modules/stocktrend-shared.md`
+  更新 `docs/features/stock-trend-console.md`
+  追加 `docs/refactor-log.md`
+- 影响文件：
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/LeaderPoolRepository.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/LeaderPoolUseCases.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/LeaderPoolDataSources.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/LeaderPoolRepositoryImpl.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/LeaderPoolPage.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendModels.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendDataSources.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendContract.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendPresentationMappers.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendScreen.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendStatusPage.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/LeaderPoolRepositoryTest.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  `docs/ai-context.md`
+  `docs/modules/stocktrend-shared.md`
+  `docs/features/stock-trend-console.md`
+  `docs/refactor-log.md`
+- 验证：
+  执行 `JAVA_HOME=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home PATH=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home/bin:$PATH ./gradlew :composeApp:jvmTest :composeApp:testDebugUnitTest :composeApp:testReleaseUnitTest`
+  结果 `BUILD SUCCESSFUL`
+- 风险：
+  龙头池当前仍基于接口候选池和规则打分推导，不是服务端直接给出的“官方龙头”列表；若后续继续调权重，结果会随规则变化
+  龙头池刷新已加超时与失败保留旧结果策略，但仍依赖外部行情接口的时效性与可用性
+- 下一步：
+  如需继续打磨体验，可补龙头池的排序说明、手动筛选条件，或把评分细则进一步做成可解释的页面文案
+
 ## 2026-04-15
 
 - 任务：简化股票代码输入，确认时按沪深主板规则自动补 `.SH/.SZ`

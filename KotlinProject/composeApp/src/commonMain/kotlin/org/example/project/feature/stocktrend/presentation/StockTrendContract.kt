@@ -1,9 +1,11 @@
 package org.example.project.feature.stocktrend.presentation
 
+import org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus
 import org.example.project.feature.stocktrend.domain.StockTrendEntity
 
 enum class StockTrendPage {
     STATUS,
+    LEADERS,
     TEMP,
     SYMBOLS,
     CONFIG
@@ -27,6 +29,10 @@ data class StockTrendUiState(
     val isLoading: Boolean = false,
     val lastUpdatedAt: Long? = null,
     val resultItems: List<StockTrendEntity> = emptyList(),
+    val leaderPoolIsLoading: Boolean = false,
+    val leaderPoolLastUpdatedAt: Long? = null,
+    val leaderPoolItems: List<LeaderPoolStockUi> = emptyList(),
+    val leaderPoolErrorMessage: String? = null,
     val tempInputSymbols: String = "",
     val tempExpandedSymbols: Set<String> = emptySet(),
     val tempDetailLoadingSymbols: Set<String> = emptySet(),
@@ -46,6 +52,17 @@ data class StockTrendStatusCardUi(
     val min5Text: String,
     val isExpanded: Boolean,
     val isDetailLoading: Boolean
+)
+
+data class LeaderPoolStockUi(
+    val symbol: String,
+    val name: String,
+    val scoreText: String,
+    val themeText: String,
+    val statsText: String,
+    val statusText: String,
+    val statusColorKey: TrendColorKey,
+    val reasonSummary: String
 )
 
 enum class TrendColorKey {
@@ -69,9 +86,19 @@ sealed interface StockTrendIntent {
     data object AddSymbol : StockTrendIntent
     data class RemoveSymbol(val symbol: String) : StockTrendIntent
     data object AnalyzeAll : StockTrendIntent
+    data object RefreshLeaderPool : StockTrendIntent
     data object AnalyzeTemporarySymbols : StockTrendIntent
 }
 
 sealed interface StockTrendEffect {
     data class ShowMessage(val message: String) : StockTrendEffect
+}
+
+internal fun LeaderPoolStockStatus.toTrendColorKey(): TrendColorKey {
+    return when (this) {
+        LeaderPoolStockStatus.LIMIT_UP -> TrendColorKey.UP
+        LeaderPoolStockStatus.STRONG -> TrendColorKey.SIDEWAYS
+        LeaderPoolStockStatus.BLAST -> TrendColorKey.DOWN
+        LeaderPoolStockStatus.UNKNOWN -> TrendColorKey.UNKNOWN
+    }
 }

@@ -12,9 +12,11 @@ import kotlinx.coroutines.launch
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.AnalyzeStockTrendsUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
+import org.example.project.feature.stocktrend.domain.LoadLeaderPoolSnapshotUseCase
 import org.example.project.feature.stocktrend.domain.LoadSavedSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.LoadStockTrendDetailsUseCase
 import org.example.project.feature.stocktrend.domain.ParseTemporarySymbolsUseCase
+import org.example.project.feature.stocktrend.domain.RefreshLeaderPoolUseCase
 import org.example.project.feature.stocktrend.domain.RemoveStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.SaveStockTrendConfigUseCase
 import org.example.project.feature.stocktrend.domain.StockApiParams
@@ -23,9 +25,11 @@ import org.example.project.feature.stocktrend.domain.StockTrendError
 
 class StockTrendViewModel(
     private val loadSavedSymbolsUseCase: LoadSavedSymbolsUseCase,
+    private val loadLeaderPoolSnapshotUseCase: LoadLeaderPoolSnapshotUseCase,
     private val addStockSymbolUseCase: AddStockSymbolUseCase,
     private val removeStockSymbolUseCase: RemoveStockSymbolUseCase,
     private val analyzeStockTrendsUseCase: AnalyzeStockTrendsUseCase,
+    private val refreshLeaderPoolUseCase: RefreshLeaderPoolUseCase,
     private val loadStockTrendDetailsUseCase: LoadStockTrendDetailsUseCase,
     private val parseTemporarySymbolsUseCase: ParseTemporarySymbolsUseCase,
     private val saveStockTrendConfigUseCase: SaveStockTrendConfigUseCase,
@@ -53,6 +57,7 @@ class StockTrendViewModel(
             StockTrendIntent.AddSymbol -> addSymbol()
             is StockTrendIntent.RemoveSymbol -> removeSymbol(intent.symbol)
             StockTrendIntent.AnalyzeAll -> analyzeAll()
+            StockTrendIntent.RefreshLeaderPool -> refreshLeaderPool()
             StockTrendIntent.AnalyzeTemporarySymbols -> analyzeTemporarySymbols()
         }
     }
@@ -71,6 +76,20 @@ class StockTrendViewModel(
                 }
 
                 is DomainResult.Failure -> emitError(result.error)
+            }
+        }
+        scope.launch {
+            when (val result = loadLeaderPoolSnapshotUseCase()) {
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            leaderPoolItems = result.value.pool?.items.orEmpty().toLeaderPoolCards(),
+                            leaderPoolLastUpdatedAt = result.value.lastUpdatedAt
+                        )
+                    }
+                }
+
+                is DomainResult.Failure -> emitLeaderPoolError(result.error)
             }
         }
     }
@@ -171,6 +190,28 @@ class StockTrendViewModel(
                 is DomainResult.Failure -> {
                     _uiState.update { it.copy(tempIsLoading = false) }
                     emitError(parseResult.error)
+                }
+            }
+        }
+    }
+
+    private fun refreshLeaderPool() {
+        val snapshot = _uiState.value
+        _uiState.update { it.copy(leaderPoolIsLoading = true, leaderPoolErrorMessage = null) }
+        scope.launch {
+            when (val result = refreshLeaderPoolUseCase(snapshot.toApiParams(), nowProvider())) {
+                is DomainResult.Success -> _uiState.update {
+                    it.copy(
+                        leaderPoolIsLoading = false,
+                        leaderPoolItems = result.value.items.toLeaderPoolCards(),
+                        leaderPoolLastUpdatedAt = result.value.generatedAt,
+                        leaderPoolErrorMessage = null
+                    )
+                }
+
+                is DomainResult.Failure -> {
+                    _uiState.update { it.copy(leaderPoolIsLoading = false) }
+                    emitLeaderPoolError(result.error)
                 }
             }
         }
@@ -294,15 +335,14 @@ class StockTrendViewModel(
     }
 
     private suspend fun emitError(error: StockTrendError) {
-        val msg = when (error) {
-            StockTrendError.EmptySymbolList -> "请先添加股票代码"
-            StockTrendError.EmptySymbolInput -> "请先输入股票代码"
-            StockTrendError.EmptyToken -> "请先输入 Token"
-            StockTrendError.InvalidSymbol -> "请输入沪深主板股票代码，可直接输入 6 位数字"
-            is StockTrendError.Network -> "网络错误: ${error.message}"
-            is StockTrendError.Unexpected -> "未知错误: ${error.message}"
-        }
+        val msg = error.toReadableMessage()
         _uiState.update { it.copy(errorMessage = msg) }
+        _effect.emit(StockTrendEffect.ShowMessage(msg))
+    }
+
+    private suspend fun emitLeaderPoolError(error: StockTrendError) {
+        val msg = error.toReadableMessage()
+        _uiState.update { it.copy(leaderPoolErrorMessage = msg) }
         _effect.emit(StockTrendEffect.ShowMessage(msg))
     }
 
@@ -311,5 +351,28 @@ class StockTrendViewModel(
             token = token.trim(),
             limit = (limit.toIntOrNull() ?: 100).coerceAtLeast(1)
         )
+    }
+
+    private fun StockTrendError.toReadableMessage(): String {
+        return when (this) {
+            StockTrendError.EmptySymbolList -> "请先添加股票代码"
+            StockTrendError.EmptySymbolInput -> "请先输入股票代码"
+            StockTrendError.EmptyToken -> "请先输入 Token"
+            StockTrendError.InvalidSymbol -> "请输入沪深主板股票代码，可直接输入 6 位数字"
+            is StockTrendError.Network -> {
+                if (message == "leader_pool_fetch_failed") {
+                    "龙头池刷新失败，本次未拿到有效行情数据，已保留旧结果"
+                } else {
+                    "网络错误: ${message}"
+                }
+            }
+            is StockTrendError.Unexpected -> {
+                if (message == "leader_pool_no_candidates") {
+                    "龙头池刷新未得到有效候选，已保留旧结果"
+                } else {
+                    "未知错误: ${message}"
+                }
+            }
+        }
     }
 }

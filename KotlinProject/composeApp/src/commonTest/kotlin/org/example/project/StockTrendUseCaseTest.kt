@@ -3,8 +3,15 @@ package org.example.project
 import kotlinx.coroutines.test.runTest
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
+import org.example.project.feature.stocktrend.domain.LeaderPoolEntity
+import org.example.project.feature.stocktrend.domain.LeaderPoolRepository
+import org.example.project.feature.stocktrend.domain.LeaderPoolSnapshotEntity
+import org.example.project.feature.stocktrend.domain.LeaderPoolStockEntity
+import org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus
 import org.example.project.feature.stocktrend.domain.LoadStockTrendDetailsUseCase
+import org.example.project.feature.stocktrend.domain.LoadLeaderPoolSnapshotUseCase
 import org.example.project.feature.stocktrend.domain.ParseTemporarySymbolsUseCase
+import org.example.project.feature.stocktrend.domain.RefreshLeaderPoolUseCase
 import org.example.project.feature.stocktrend.domain.StockApiParams
 import org.example.project.feature.stocktrend.domain.StockTrendConfig
 import org.example.project.feature.stocktrend.domain.StockTrendDetailEntity
@@ -100,6 +107,48 @@ class StockTrendUseCaseTest {
         assertEquals(StockTrendError.EmptySymbolInput, failure.error)
     }
 
+    @Test
+    fun loadLeaderPoolSnapshot_returnsCachedSnapshot() = runTest {
+        val snapshot = LeaderPoolSnapshotEntity(
+            pool = LeaderPoolEntity(
+                windowDays = 5,
+                generatedAt = 123L,
+                items = listOf(
+                    LeaderPoolStockEntity(
+                        symbol = "600000.SH",
+                        name = "浦发银行",
+                        leaderScore = 88.0,
+                        primaryTheme = "银行",
+                        appearanceCount5d = 4,
+                        limitUpCount5d = 2,
+                        strongCount5d = 1,
+                        blastCount5d = 0,
+                        highestLimitBoard = 2,
+                        latestStatus = LeaderPoolStockStatus.LIMIT_UP,
+                        reasonSummary = "test"
+                    )
+                )
+            ),
+            lastUpdatedAt = 123L
+        )
+        val useCase = LoadLeaderPoolSnapshotUseCase(FakeLeaderPoolRepository(snapshot = snapshot))
+
+        val result = useCase()
+
+        val success = assertIs<DomainResult.Success<LeaderPoolSnapshotEntity>>(result)
+        assertEquals(snapshot, success.value)
+    }
+
+    @Test
+    fun refreshLeaderPool_failWhenTokenEmpty() = runTest {
+        val useCase = RefreshLeaderPoolUseCase(FakeLeaderPoolRepository())
+
+        val result = useCase(StockApiParams(token = "", limit = 100), generatedAt = 1L)
+
+        val failure = assertIs<DomainResult.Failure>(result)
+        assertEquals(StockTrendError.EmptyToken, failure.error)
+    }
+
     private class FakeRepository : StockTrendRepository {
         private val symbols = mutableListOf<String>()
 
@@ -144,6 +193,27 @@ class StockTrendUseCaseTest {
 
         override suspend fun saveConfig(config: StockTrendConfig): DomainResult<StockTrendConfig> {
             return DomainResult.Success(config)
+        }
+    }
+
+    private class FakeLeaderPoolRepository(
+        private val snapshot: LeaderPoolSnapshotEntity = LeaderPoolSnapshotEntity()
+    ) : LeaderPoolRepository {
+        override suspend fun loadSnapshot(): DomainResult<LeaderPoolSnapshotEntity> {
+            return DomainResult.Success(snapshot)
+        }
+
+        override suspend fun refreshLeaderPool(
+            params: StockApiParams,
+            generatedAt: Long
+        ): DomainResult<LeaderPoolEntity> {
+            return DomainResult.Success(
+                snapshot.pool ?: LeaderPoolEntity(
+                    windowDays = 5,
+                    generatedAt = generatedAt,
+                    items = emptyList()
+                )
+            )
         }
     }
 }

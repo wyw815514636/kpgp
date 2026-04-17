@@ -35,6 +35,38 @@ data class StockTrendEntity(
     val min5: TimeframeTrendEntity? = null
 )
 
+enum class LeaderPoolStockStatus {
+    LIMIT_UP,
+    STRONG,
+    BLAST,
+    UNKNOWN
+}
+
+data class LeaderPoolStockEntity(
+    val symbol: String,
+    val name: String,
+    val leaderScore: Double,
+    val primaryTheme: String? = null,
+    val appearanceCount5d: Int,
+    val limitUpCount5d: Int,
+    val strongCount5d: Int,
+    val blastCount5d: Int,
+    val highestLimitBoard: Int,
+    val latestStatus: LeaderPoolStockStatus,
+    val reasonSummary: String
+)
+
+data class LeaderPoolEntity(
+    val windowDays: Int,
+    val generatedAt: Long,
+    val items: List<LeaderPoolStockEntity>
+)
+
+data class LeaderPoolSnapshotEntity(
+    val pool: LeaderPoolEntity? = null,
+    val lastUpdatedAt: Long? = null
+)
+
 data class StockTrendConfig(
     val token: String = "",
     val limit: Int = 100

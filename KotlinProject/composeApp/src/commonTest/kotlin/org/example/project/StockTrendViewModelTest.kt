@@ -10,9 +10,16 @@ import kotlinx.coroutines.test.runTest
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.AnalyzeStockTrendsUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
+import org.example.project.feature.stocktrend.domain.LeaderPoolEntity
+import org.example.project.feature.stocktrend.domain.LeaderPoolRepository
+import org.example.project.feature.stocktrend.domain.LeaderPoolSnapshotEntity
+import org.example.project.feature.stocktrend.domain.LeaderPoolStockEntity
+import org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus
+import org.example.project.feature.stocktrend.domain.LoadLeaderPoolSnapshotUseCase
 import org.example.project.feature.stocktrend.domain.LoadSavedSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.LoadStockTrendDetailsUseCase
 import org.example.project.feature.stocktrend.domain.ParseTemporarySymbolsUseCase
+import org.example.project.feature.stocktrend.domain.RefreshLeaderPoolUseCase
 import org.example.project.feature.stocktrend.domain.RemoveStockSymbolUseCase
 import org.example.project.feature.stocktrend.domain.SaveStockTrendConfigUseCase
 import org.example.project.feature.stocktrend.domain.KTimeframe
@@ -276,6 +283,84 @@ class StockTrendViewModelTest {
         assertTrue(!card.isDetailLoading)
     }
 
+    @Test
+    fun initialize_loadsCachedLeaderPoolSnapshot() = runTest {
+        val repository = FakeRepository()
+        val leaderPoolRepository = FakeLeaderPoolRepository(
+            snapshot = LeaderPoolSnapshotEntity(
+                pool = LeaderPoolEntity(
+                    windowDays = 5,
+                    generatedAt = 99L,
+                    items = listOf(sampleLeaderPoolEntity())
+                ),
+                lastUpdatedAt = 99L
+            )
+        )
+        val viewModel = buildViewModel(repository, this, leaderPoolRepository)
+
+        viewModel.onIntent(StockTrendIntent.Initialize)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.leaderPoolItems.size)
+        assertEquals("600000.SH", state.leaderPoolItems.first().symbol)
+        assertEquals(99L, state.leaderPoolLastUpdatedAt)
+    }
+
+    @Test
+    fun refreshLeaderPool_failurePreservesCachedItems() = runTest {
+        val repository = FakeRepository(initialConfig = StockTrendConfig(token = "saved-token", limit = 60))
+        val cached = LeaderPoolSnapshotEntity(
+            pool = LeaderPoolEntity(
+                windowDays = 5,
+                generatedAt = 11L,
+                items = listOf(sampleLeaderPoolEntity())
+            ),
+            lastUpdatedAt = 11L
+        )
+        val leaderPoolRepository = FakeLeaderPoolRepository(
+            snapshot = cached,
+            refreshResult = DomainResult.Failure(StockTrendError.Network("timeout"))
+        )
+        val viewModel = buildViewModel(repository, this, leaderPoolRepository)
+
+        viewModel.onIntent(StockTrendIntent.Initialize)
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.RefreshLeaderPool)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.leaderPoolItems.size)
+        assertEquals("网络错误: timeout", state.leaderPoolErrorMessage)
+        assertTrue(!state.leaderPoolIsLoading)
+    }
+
+    @Test
+    fun refreshLeaderPool_successUpdatesItemsAndTimestamp() = runTest {
+        val repository = FakeRepository(initialConfig = StockTrendConfig(token = "saved-token", limit = 60))
+        val refreshedPool = LeaderPoolEntity(
+            windowDays = 5,
+            generatedAt = 1234L,
+            items = listOf(sampleLeaderPoolEntity(symbol = "000001.SZ", name = "平安银行"))
+        )
+        val leaderPoolRepository = FakeLeaderPoolRepository(
+            refreshResult = DomainResult.Success(refreshedPool)
+        )
+        val viewModel = buildViewModel(repository, this, leaderPoolRepository)
+
+        viewModel.onIntent(StockTrendIntent.Initialize)
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.RefreshLeaderPool)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.leaderPoolItems.size)
+        assertEquals("000001.SZ", state.leaderPoolItems.first().symbol)
+        assertEquals(1234L, state.leaderPoolLastUpdatedAt)
+        assertEquals("saved-token", leaderPoolRepository.lastRefreshRequest?.token)
+        assertTrue(!state.leaderPoolIsLoading)
+    }
+
     private suspend fun StockTrendViewModel.effectFirst(): StockTrendEffect {
         return effect.first()
     }
@@ -283,13 +368,16 @@ class StockTrendViewModelTest {
     private fun buildViewModel(
         repository: FakeRepository,
         scope: CoroutineScope,
+        leaderPoolRepository: FakeLeaderPoolRepository = FakeLeaderPoolRepository(),
         nowProvider: () -> Long = { 0L }
     ): StockTrendViewModel {
         return StockTrendViewModel(
             loadSavedSymbolsUseCase = LoadSavedSymbolsUseCase(repository),
+            loadLeaderPoolSnapshotUseCase = LoadLeaderPoolSnapshotUseCase(leaderPoolRepository),
             addStockSymbolUseCase = AddStockSymbolUseCase(repository),
             removeStockSymbolUseCase = RemoveStockSymbolUseCase(repository),
             analyzeStockTrendsUseCase = AnalyzeStockTrendsUseCase(repository),
+            refreshLeaderPoolUseCase = RefreshLeaderPoolUseCase(leaderPoolRepository),
             loadStockTrendDetailsUseCase = LoadStockTrendDetailsUseCase(repository),
             parseTemporarySymbolsUseCase = ParseTemporarySymbolsUseCase(),
             saveStockTrendConfigUseCase = SaveStockTrendConfigUseCase(repository),
@@ -344,6 +432,25 @@ class StockTrendViewModelTest {
             week = TimeframeTrendEntity(KTimeframe.WEEK, analysis = analysis),
             min30 = TimeframeTrendEntity(KTimeframe.MIN_30, analysis = analysis),
             min5 = TimeframeTrendEntity(KTimeframe.MIN_5, analysis = analysis)
+        )
+    }
+
+    private fun sampleLeaderPoolEntity(
+        symbol: String = "600000.SH",
+        name: String = "浦发银行"
+    ): LeaderPoolStockEntity {
+        return LeaderPoolStockEntity(
+            symbol = symbol,
+            name = name,
+            leaderScore = 88.0,
+            primaryTheme = "银行",
+            appearanceCount5d = 4,
+            limitUpCount5d = 2,
+            strongCount5d = 1,
+            blastCount5d = 0,
+            highestLimitBoard = 2,
+            latestStatus = LeaderPoolStockStatus.LIMIT_UP,
+            reasonSummary = "5日上榜4次"
         )
     }
 
@@ -414,4 +521,26 @@ class StockTrendViewModelTest {
         val symbol: String,
         val params: StockApiParams
     )
+
+    private class FakeLeaderPoolRepository(
+        private val snapshot: LeaderPoolSnapshotEntity = LeaderPoolSnapshotEntity(),
+        private val refreshResult: DomainResult<LeaderPoolEntity> = DomainResult.Success(
+            LeaderPoolEntity(windowDays = 5, generatedAt = 0L, items = emptyList())
+        )
+    ) : LeaderPoolRepository {
+        var lastRefreshRequest: StockApiParams? = null
+            private set
+
+        override suspend fun loadSnapshot(): DomainResult<LeaderPoolSnapshotEntity> {
+            return DomainResult.Success(snapshot)
+        }
+
+        override suspend fun refreshLeaderPool(
+            params: StockApiParams,
+            generatedAt: Long
+        ): DomainResult<LeaderPoolEntity> {
+            lastRefreshRequest = params
+            return refreshResult
+        }
+    }
 }

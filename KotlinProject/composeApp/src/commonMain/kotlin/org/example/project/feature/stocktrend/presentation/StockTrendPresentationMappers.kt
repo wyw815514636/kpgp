@@ -1,5 +1,6 @@
 package org.example.project.feature.stocktrend.presentation
 
+import org.example.project.feature.stocktrend.domain.LeaderPoolStockEntity
 import org.example.project.feature.stocktrend.domain.StockTrendEntity
 import org.example.project.feature.stocktrend.domain.TimeframeTrendEntity
 import org.example.project.trend.TrendAnalysisResult
@@ -18,6 +19,9 @@ val StockTrendUiState.tempStatusCards: List<StockTrendStatusCardUi>
         detailLoadingSymbols = tempDetailLoadingSymbols,
         filter = null
     )
+
+val StockTrendUiState.leaderPoolCards: List<LeaderPoolStockUi>
+    get() = leaderPoolItems
 
 private fun List<StockTrendEntity>.toStatusCards(
     expandedSymbols: Set<String>,
@@ -56,6 +60,21 @@ private fun String.toTrendColorKey(): TrendColorKey {
         "DOWN" -> TrendColorKey.DOWN
         "SIDEWAYS" -> TrendColorKey.SIDEWAYS
         else -> TrendColorKey.UNKNOWN
+    }
+}
+
+internal fun List<LeaderPoolStockEntity>.toLeaderPoolCards(): List<LeaderPoolStockUi> {
+    return map { item ->
+        LeaderPoolStockUi(
+            symbol = item.symbol,
+            name = item.name,
+            scoreText = "评分 ${roundTo(item.leaderScore, 1)}",
+            themeText = item.primaryTheme ?: "未识别题材",
+            statsText = "5日上榜${item.appearanceCount5d}次 | 涨停${item.limitUpCount5d} | 强势${item.strongCount5d} | 炸板${item.blastCount5d} | 最高${item.highestLimitBoard}板",
+            statusText = item.latestStatus.toZhLeaderStatus(),
+            statusColorKey = item.latestStatus.toTrendColorKey(),
+            reasonSummary = item.reasonSummary
+        )
     }
 }
 
@@ -103,6 +122,13 @@ private fun toZhSignal(value: String): String = when (value) {
     "BREAKOUT_UP" -> "向上突破"
     "BREAKDOWN_DOWN" -> "向下跌破"
     else -> value
+}
+
+private fun org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus.toZhLeaderStatus(): String = when (this) {
+    org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus.LIMIT_UP -> "最新涨停"
+    org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus.STRONG -> "最新强势"
+    org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus.BLAST -> "最新炸板"
+    org.example.project.feature.stocktrend.domain.LeaderPoolStockStatus.UNKNOWN -> "状态未知"
 }
 
 private fun toZhReason(value: String): String = when (value) {
