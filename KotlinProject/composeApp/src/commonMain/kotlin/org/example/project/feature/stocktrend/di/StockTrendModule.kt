@@ -7,7 +7,9 @@ import kotlinx.coroutines.SupervisorJob
 import org.example.project.feature.stocktrend.data.LeaderPoolRepositoryImpl
 import org.example.project.feature.stocktrend.data.StockTrendRepositoryImpl
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
+import org.example.project.feature.stocktrend.domain.AddSymbolsByPriceRangeUseCase
 import org.example.project.feature.stocktrend.domain.AnalyzeStockTrendsUseCase
+import org.example.project.feature.stocktrend.domain.ClearStockSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.LoadLeaderPoolSnapshotUseCase
 import org.example.project.feature.stocktrend.domain.LoadSavedSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.LoadStockTrendDetailsUseCase
@@ -26,6 +28,8 @@ object StockTrendModule {
             loadSavedSymbolsUseCase = LoadSavedSymbolsUseCase(repository),
             loadLeaderPoolSnapshotUseCase = LoadLeaderPoolSnapshotUseCase(leaderPoolRepository),
             addStockSymbolUseCase = AddStockSymbolUseCase(repository),
+            addSymbolsByPriceRangeUseCase = AddSymbolsByPriceRangeUseCase(repository),
+            clearStockSymbolsUseCase = ClearStockSymbolsUseCase(repository),
             removeStockSymbolUseCase = RemoveStockSymbolUseCase(repository),
             analyzeStockTrendsUseCase = AnalyzeStockTrendsUseCase(repository),
             refreshLeaderPoolUseCase = RefreshLeaderPoolUseCase(leaderPoolRepository),

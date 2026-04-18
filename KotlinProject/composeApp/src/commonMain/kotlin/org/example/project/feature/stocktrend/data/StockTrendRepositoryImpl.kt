@@ -13,6 +13,8 @@ import org.example.project.feature.stocktrend.domain.StockTrendError
 import org.example.project.feature.stocktrend.domain.StockTrendPrefsEntity
 import org.example.project.feature.stocktrend.domain.StockTrendRepository
 import org.example.project.feature.stocktrend.domain.TimeframeTrendEntity
+import org.example.project.feature.stocktrend.domain.isMainBoardCode
+import org.example.project.feature.stocktrend.domain.normalizeMainBoardSymbol
 import org.example.project.trend.KLine
 import org.example.project.trend.ShortTermTrendAnalyzer
 import org.example.project.trend.TrendAnalysisResult
@@ -46,6 +48,17 @@ internal class StockTrendRepositoryImpl(
         val merged = (localDataSource.getSymbols() + symbol).distinct().sorted()
         localDataSource.saveSymbols(merged)
         return DomainResult.Success(merged)
+    }
+
+    override suspend fun addSymbols(symbols: List<String>): DomainResult<List<String>> {
+        val merged = (localDataSource.getSymbols() + symbols).distinct().sorted()
+        localDataSource.saveSymbols(merged)
+        return DomainResult.Success(merged)
+    }
+
+    override suspend fun clearSymbols(): DomainResult<List<String>> {
+        localDataSource.saveSymbols(emptyList())
+        return DomainResult.Success(emptyList())
     }
 
     override suspend fun removeSymbol(symbol: String): DomainResult<List<String>> {
@@ -102,6 +115,46 @@ internal class StockTrendRepositoryImpl(
         }
     }
 
+    override suspend fun loadMainBoardSymbolsByPriceRange(
+        minPrice: Double,
+        maxPrice: Double,
+        params: StockApiParams
+    ): DomainResult<List<String>> = supervisorScope {
+        try {
+            val symbolResult = remoteDataSource.fetchAllSymbols(params)
+            val mainBoardCodes = when (symbolResult) {
+                is DomainResult.Success -> symbolResult.value.asSequence()
+                    .filter { isEligibleMainBoardSymbol(it) }
+                    .map { it.symbol.substringBefore('.') }
+                    .distinct()
+                    .toList()
+
+                is DomainResult.Failure -> return@supervisorScope symbolResult
+            }
+
+            val matched = mainBoardCodes
+                .chunked(20)
+                .map { codes ->
+                    async { remoteDataSource.fetchRealtimeBatch(codes, params) }
+                }
+                .awaitAll()
+                .flatMap { result ->
+                    when (result) {
+                        is DomainResult.Success -> result.value
+                        is DomainResult.Failure -> emptyList()
+                    }
+                }
+                .filter { it.price in minPrice..maxPrice }
+                .mapNotNull { normalizeMainBoardSymbol(it.symbol) }
+                .distinct()
+                .sorted()
+
+            DomainResult.Success(matched)
+        } catch (t: Throwable) {
+            DomainResult.Failure(StockTrendError.Unexpected(t.message ?: "unexpected_error"))
+        }
+    }
+
     private suspend fun fetchAndAnalyze(
         symbol: String,
         timeframe: KTimeframe,
@@ -127,12 +180,18 @@ internal class StockTrendRepositoryImpl(
     }
 }
 
+private fun isEligibleMainBoardSymbol(dto: MairuiSymbolDto): Boolean {
+    val code = dto.symbol.substringBefore('.').trim().uppercase()
+    return isMainBoardCode(code) && !dto.name.contains("ST")
+}
+
 private fun StockTrendError.toReadableMessage(): String {
     return when (this) {
         StockTrendError.EmptySymbolList -> "empty_symbol_list"
         StockTrendError.EmptySymbolInput -> "empty_symbol_input"
         StockTrendError.EmptyToken -> "empty_token"
         StockTrendError.InvalidSymbol -> "invalid_symbol"
+        StockTrendError.InvalidPriceRange -> "invalid_price_range"
         is StockTrendError.Network -> "network:${message}"
         is StockTrendError.Unexpected -> "unexpected:${message}"
     }

@@ -24,9 +24,12 @@ data class StockTrendUiState(
     val detailLoadingSymbols: Set<String> = emptySet(),
     val signalFilter: SignalFilter = SignalFilter.ALL,
     val inputSymbol: String = "",
+    val minPriceInput: String = "",
+    val maxPriceInput: String = "",
     val token: String = "",
     val limit: String = "100",
     val isLoading: Boolean = false,
+    val symbolBatchIsLoading: Boolean = false,
     val lastUpdatedAt: Long? = null,
     val resultItems: List<StockTrendEntity> = emptyList(),
     val leaderPoolIsLoading: Boolean = false,
@@ -79,11 +82,15 @@ sealed interface StockTrendIntent {
     data class ToggleTempExpand(val symbol: String) : StockTrendIntent
     data class UpdateSignalFilter(val filter: SignalFilter) : StockTrendIntent
     data class UpdateInputSymbol(val value: String) : StockTrendIntent
+    data class UpdateMinPriceInput(val value: String) : StockTrendIntent
+    data class UpdateMaxPriceInput(val value: String) : StockTrendIntent
     data class UpdateTempInputSymbols(val value: String) : StockTrendIntent
     data class UpdateToken(val value: String) : StockTrendIntent
     data class UpdateLimit(val value: String) : StockTrendIntent
     data object SaveConfig : StockTrendIntent
     data object AddSymbol : StockTrendIntent
+    data object AddSymbolsByPriceRange : StockTrendIntent
+    data object ClearAllSymbols : StockTrendIntent
     data class RemoveSymbol(val symbol: String) : StockTrendIntent
     data object AnalyzeAll : StockTrendIntent
     data object RefreshLeaderPool : StockTrendIntent

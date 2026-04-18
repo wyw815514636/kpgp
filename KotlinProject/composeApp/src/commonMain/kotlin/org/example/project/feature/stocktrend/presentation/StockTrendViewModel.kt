@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
+import org.example.project.feature.stocktrend.domain.AddSymbolsByPriceRangeUseCase
 import org.example.project.feature.stocktrend.domain.AnalyzeStockTrendsUseCase
+import org.example.project.feature.stocktrend.domain.ClearStockSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
 import org.example.project.feature.stocktrend.domain.LoadLeaderPoolSnapshotUseCase
 import org.example.project.feature.stocktrend.domain.LoadSavedSymbolsUseCase
@@ -27,6 +29,8 @@ class StockTrendViewModel(
     private val loadSavedSymbolsUseCase: LoadSavedSymbolsUseCase,
     private val loadLeaderPoolSnapshotUseCase: LoadLeaderPoolSnapshotUseCase,
     private val addStockSymbolUseCase: AddStockSymbolUseCase,
+    private val addSymbolsByPriceRangeUseCase: AddSymbolsByPriceRangeUseCase,
+    private val clearStockSymbolsUseCase: ClearStockSymbolsUseCase,
     private val removeStockSymbolUseCase: RemoveStockSymbolUseCase,
     private val analyzeStockTrendsUseCase: AnalyzeStockTrendsUseCase,
     private val refreshLeaderPoolUseCase: RefreshLeaderPoolUseCase,
@@ -50,11 +54,15 @@ class StockTrendViewModel(
             is StockTrendIntent.ToggleTempExpand -> toggleTempExpand(intent.symbol)
             is StockTrendIntent.UpdateSignalFilter -> _uiState.update { it.copy(signalFilter = intent.filter) }
             is StockTrendIntent.UpdateInputSymbol -> _uiState.update { it.copy(inputSymbol = intent.value) }
+            is StockTrendIntent.UpdateMinPriceInput -> _uiState.update { it.copy(minPriceInput = intent.value) }
+            is StockTrendIntent.UpdateMaxPriceInput -> _uiState.update { it.copy(maxPriceInput = intent.value) }
             is StockTrendIntent.UpdateTempInputSymbols -> _uiState.update { it.copy(tempInputSymbols = intent.value) }
             is StockTrendIntent.UpdateToken -> _uiState.update { it.copy(token = intent.value) }
             is StockTrendIntent.UpdateLimit -> _uiState.update { it.copy(limit = intent.value) }
             StockTrendIntent.SaveConfig -> saveConfig()
             StockTrendIntent.AddSymbol -> addSymbol()
+            StockTrendIntent.AddSymbolsByPriceRange -> addSymbolsByPriceRange()
+            StockTrendIntent.ClearAllSymbols -> clearAllSymbols()
             is StockTrendIntent.RemoveSymbol -> removeSymbol(intent.symbol)
             StockTrendIntent.AnalyzeAll -> analyzeAll()
             StockTrendIntent.RefreshLeaderPool -> refreshLeaderPool()
@@ -114,6 +122,59 @@ class StockTrendViewModel(
                         detailLoadingSymbols = it.detailLoadingSymbols - symbol,
                         resultItems = it.resultItems.filterNot { item -> item.symbol == symbol }
                     )
+                }
+
+                is DomainResult.Failure -> emitError(result.error)
+            }
+        }
+    }
+
+    private fun addSymbolsByPriceRange() {
+        val snapshot = _uiState.value
+        _uiState.update { it.copy(symbolBatchIsLoading = true, errorMessage = null) }
+        scope.launch {
+            when (
+                val result = addSymbolsByPriceRangeUseCase(
+                    minPriceInput = snapshot.minPriceInput,
+                    maxPriceInput = snapshot.maxPriceInput,
+                    params = snapshot.toApiParams()
+                )
+            ) {
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            symbols = result.value.savedSymbols,
+                            symbolBatchIsLoading = false
+                        )
+                    }
+                    _effect.emit(
+                        StockTrendEffect.ShowMessage(
+                            "已批量添加 ${result.value.matchedSymbols.size} 只股票"
+                        )
+                    )
+                }
+
+                is DomainResult.Failure -> {
+                    _uiState.update { it.copy(symbolBatchIsLoading = false) }
+                    emitError(result.error)
+                }
+            }
+        }
+    }
+
+    private fun clearAllSymbols() {
+        scope.launch {
+            when (val result = clearStockSymbolsUseCase()) {
+                is DomainResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            symbols = result.value,
+                            expandedSymbols = emptySet(),
+                            detailLoadingSymbols = emptySet(),
+                            resultItems = emptyList()
+                        )
+                    }
+                    _effect.emit(StockTrendEffect.ShowMessage("已清空全部股票"))
                 }
 
                 is DomainResult.Failure -> emitError(result.error)
@@ -359,6 +420,7 @@ class StockTrendViewModel(
             StockTrendError.EmptySymbolInput -> "请先输入股票代码"
             StockTrendError.EmptyToken -> "请先输入 Token"
             StockTrendError.InvalidSymbol -> "请输入沪深主板股票代码，可直接输入 6 位数字"
+            StockTrendError.InvalidPriceRange -> "请输入有效价格区间，且最低价不能大于最高价"
             is StockTrendError.Network -> {
                 if (message == "leader_pool_fetch_failed") {
                     "龙头池刷新失败，本次未拿到有效行情数据，已保留旧结果"

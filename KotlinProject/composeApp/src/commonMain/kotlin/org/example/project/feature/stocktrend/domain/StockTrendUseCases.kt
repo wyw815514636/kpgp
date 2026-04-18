@@ -17,6 +17,42 @@ class RemoveStockSymbolUseCase(private val repository: StockTrendRepository) {
     }
 }
 
+class ClearStockSymbolsUseCase(private val repository: StockTrendRepository) {
+    suspend operator fun invoke(): DomainResult<List<String>> = repository.clearSymbols()
+}
+
+class AddSymbolsByPriceRangeUseCase(private val repository: StockTrendRepository) {
+    suspend operator fun invoke(
+        minPriceInput: String,
+        maxPriceInput: String,
+        params: StockApiParams
+    ): DomainResult<PriceRangeBatchAddResultEntity> {
+        val minPrice = minPriceInput.trim().toDoubleOrNull()
+        val maxPrice = maxPriceInput.trim().toDoubleOrNull()
+        if (minPrice == null || maxPrice == null || minPrice < 0 || maxPrice < 0 || minPrice > maxPrice) {
+            return DomainResult.Failure(StockTrendError.InvalidPriceRange)
+        }
+        if (params.token.isBlank()) {
+            return DomainResult.Failure(StockTrendError.EmptyToken)
+        }
+
+        return when (val loaded = repository.loadMainBoardSymbolsByPriceRange(minPrice, maxPrice, params)) {
+            is DomainResult.Success -> when (val saved = repository.addSymbols(loaded.value)) {
+                is DomainResult.Success -> DomainResult.Success(
+                    PriceRangeBatchAddResultEntity(
+                        savedSymbols = saved.value,
+                        matchedSymbols = loaded.value
+                    )
+                )
+
+                is DomainResult.Failure -> saved
+            }
+
+            is DomainResult.Failure -> loaded
+        }
+    }
+}
+
 class AnalyzeStockTrendsUseCase(private val repository: StockTrendRepository) {
     suspend operator fun invoke(
         symbols: List<String>,

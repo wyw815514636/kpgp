@@ -11,7 +11,7 @@
 这个共享模块承担两件事：
 
 - `feature.stocktrend`
-  管理股票列表、配置保存、多周期分析请求、短线龙头池计算与 MVI 状态流
+  管理股票列表、配置保存、价格区间批量选股、多周期分析请求、短线龙头池计算与 MVI 状态流
 - `trend`
   提供 K 线模型、趋势识别、趋势线拟合与突破/跌破信号分析
 
@@ -52,6 +52,8 @@
 - Presentation 现在同时负责状态页展示映射，包括筛选后的卡片列表、趋势徽标文案/颜色键和各周期结果文案，`App.kt` 只消费可渲染的 presentation model
 - Data 层对远程错误做 `StockTrendError.Network` / `Unexpected` 映射
 - `AnalyzeAll` 当前只拉取并分析 `DAY`
+- “股票增删”页当前同时支持手动添加、按价格区间批量添加沪深主板非 ST 股票，以及一键清空全部已保存 symbols
+- 价格区间批量添加通过 `hslt/list` + `hsrl/ssjy_more` 实现，本地按主板代码与 `ST/*ST` 规则过滤，再按最新价区间筛选并与已有 symbols 去重合并
 - `RefreshLeaderPool` 通过独立仓储链路拉取近 5 个有效交易日的 `涨停 / 强势 / 炸板` 候选，补充题材后生成短线龙头池并缓存到本地
 - 龙头池缓存当前只持久化最终结果快照，不持久化原始接口响应；刷新失败或无有效候选时保留旧结果
 - `AnalyzeTemporarySymbols` 先解析并规范化临时输入，再复用现有分析链路生成与正式状态页隔离的临时结果列表
@@ -70,6 +72,8 @@
   现在同时维护正式结果、龙头池和临时分析三套状态分支；后续继续加交互时要留意状态分支膨胀
 - `LeaderPoolRepositoryImpl`
   负责近 5 个有效交易日候选池拉取、题材补充、打分排序和快照缓存；若后续继续增强算法，需要小心控制外部接口耗时与错误降级策略
+- `StockTrendRepositoryImpl.loadMainBoardSymbolsByPriceRange`
+  负责全市场主板列表拉取、批量实时价格聚合和区间筛选；当前若部分批次实时接口失败，会导致本次结果数量波动，后续仍需补失败批次重试或显式提示
 - `ShortTermTrendAnalyzer`
   算法参数较多，改动可能影响所有平台输出与测试稳定性
 - `App.kt`
@@ -80,6 +84,7 @@
 - 增加新的校验规则：改 domain use case
 - 调整股票代码所属市场推断：改 `normalizeStockSymbol`
 - 调整 API 参数或本地存储：改 data
+- 调整价格区间批量添加策略：优先改 `AddSymbolsByPriceRangeUseCase` 与 `StockTrendRepositoryImpl.loadMainBoardSymbolsByPriceRange`
 - 增加页面交互：优先改 presentation / `presentation.ui`，必要时再动 `App.kt`
 - 调整龙头池规则或缓存策略：优先改 `LeaderPoolRepository` / `LeaderPoolRepositoryImpl`
 - 增加临时分析相关规则：优先改 `ParseTemporarySymbolsUseCase`、`StockTrendViewModel` 与 `TempAnalyzePage`
@@ -106,6 +111,7 @@
 当前缺口：
 
 - `ShortTermTrendAnalyzer` 关键边界条件没有单独测试文档
+- 价格区间批量添加当前没有对“部分批次实时接口失败”做显式告警或失败批次重试
 - 临时分析页当前没有独立的信号筛选能力，如需与正式状态页对齐仍需继续扩展
 - 详情加载失败后的局部重试交互还没有单独测试说明
 

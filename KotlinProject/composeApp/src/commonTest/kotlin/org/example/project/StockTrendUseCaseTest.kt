@@ -2,6 +2,8 @@ package org.example.project
 
 import kotlinx.coroutines.test.runTest
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
+import org.example.project.feature.stocktrend.domain.AddSymbolsByPriceRangeUseCase
+import org.example.project.feature.stocktrend.domain.ClearStockSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
 import org.example.project.feature.stocktrend.domain.LeaderPoolEntity
 import org.example.project.feature.stocktrend.domain.LeaderPoolRepository
@@ -149,6 +151,37 @@ class StockTrendUseCaseTest {
         assertEquals(StockTrendError.EmptyToken, failure.error)
     }
 
+    @Test
+    fun addSymbolsByPriceRange_failWhenRangeInvalid() = runTest {
+        val useCase = AddSymbolsByPriceRangeUseCase(FakeRepository())
+
+        val result = useCase("30", "10", StockApiParams(token = "token", limit = 100))
+
+        val failure = assertIs<DomainResult.Failure>(result)
+        assertEquals(StockTrendError.InvalidPriceRange, failure.error)
+    }
+
+    @Test
+    fun addSymbolsByPriceRange_successAddsDistinctSymbols() = runTest {
+        val useCase = AddSymbolsByPriceRangeUseCase(FakeRepository())
+
+        val result = useCase("5", "30", StockApiParams(token = "token", limit = 100))
+
+        val success = assertIs<DomainResult.Success<org.example.project.feature.stocktrend.domain.PriceRangeBatchAddResultEntity>>(result)
+        assertEquals(listOf("600000.SH", "000001.SZ"), success.value.matchedSymbols)
+        assertEquals(listOf("600000.SH", "000001.SZ"), success.value.savedSymbols)
+    }
+
+    @Test
+    fun clearStockSymbols_successReturnsEmptyList() = runTest {
+        val useCase = ClearStockSymbolsUseCase(FakeRepository())
+
+        val result = useCase()
+
+        val success = assertIs<DomainResult.Success<List<String>>>(result)
+        assertEquals(emptyList(), success.value)
+    }
+
     private class FakeRepository : StockTrendRepository {
         private val symbols = mutableListOf<String>()
 
@@ -166,9 +199,19 @@ class StockTrendUseCaseTest {
             return DomainResult.Success(symbols.distinct())
         }
 
+        override suspend fun addSymbols(symbols: List<String>): DomainResult<List<String>> {
+            this.symbols += symbols
+            return DomainResult.Success(this.symbols.distinct())
+        }
+
         override suspend fun removeSymbol(symbol: String): DomainResult<List<String>> {
             symbols.remove(symbol)
             return DomainResult.Success(symbols.toList())
+        }
+
+        override suspend fun clearSymbols(): DomainResult<List<String>> {
+            symbols.clear()
+            return DomainResult.Success(emptyList())
         }
 
         override suspend fun analyzeSymbols(
@@ -193,6 +236,14 @@ class StockTrendUseCaseTest {
 
         override suspend fun saveConfig(config: StockTrendConfig): DomainResult<StockTrendConfig> {
             return DomainResult.Success(config)
+        }
+
+        override suspend fun loadMainBoardSymbolsByPriceRange(
+            minPrice: Double,
+            maxPrice: Double,
+            params: StockApiParams
+        ): DomainResult<List<String>> {
+            return DomainResult.Success(listOf("600000.SH", "000001.SZ"))
         }
     }
 

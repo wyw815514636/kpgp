@@ -1,5 +1,51 @@
 # Refactor Log
 
+## 2026-04-18
+
+- 任务：增强“股票增删”页，支持价格区间批量添加沪深主板非 ST 股票，并新增一键删除全部
+- 修改：
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendModels.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendRepository.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendDataSources.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendRepositoryImpl.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendContract.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendSymbolManagePage.kt`
+  更新 `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  更新 `composeApp/src/commonTest/kotlin/org/example/project/StockTrendRepositoryTest.kt`
+  更新 `docs/ai-context.md`
+  更新 `docs/modules/stocktrend-shared.md`
+  更新 `docs/features/stock-trend-console.md`
+  追加 `docs/refactor-log.md`
+- 影响文件：
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendModels.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendRepository.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/domain/StockTrendUseCases.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendDataSources.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/data/StockTrendRepositoryImpl.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendContract.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/StockTrendViewModel.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/presentation/ui/StockTrendSymbolManagePage.kt`
+  `composeApp/src/commonMain/kotlin/org/example/project/feature/stocktrend/di/StockTrendModule.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendUseCaseTest.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendViewModelTest.kt`
+  `composeApp/src/commonTest/kotlin/org/example/project/StockTrendRepositoryTest.kt`
+  `docs/ai-context.md`
+  `docs/modules/stocktrend-shared.md`
+  `docs/features/stock-trend-console.md`
+  `docs/refactor-log.md`
+- 验证：
+  执行 `JAVA_HOME=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home PATH=/Volumes/D/jdk/jdk-17.0.2.jdk/Contents/Home/bin:$PATH ./gradlew :composeApp:jvmTest :composeApp:testDebugUnitTest :composeApp:testReleaseUnitTest`
+  结果 `BUILD SUCCESSFUL`
+- 风险：
+  价格区间批量添加当前依赖多批次 `hsrl/ssjy_more` 聚合结果；若部分批次失败，当前实现会导致同一价格区间下查得股票数量波动
+  一键删除全部当前只清空已保存股票与正式状态页结果，不影响龙头池缓存和临时分析结果
+- 下一步：
+  如需继续提高稳定性，可补批量实时接口的失败批次提示、重试策略或限并发控制
+
 ## 2026-04-17
 
 - 任务：新增短线 5 天龙头池 tab，支持本地缓存、手动刷新与实际数量展示

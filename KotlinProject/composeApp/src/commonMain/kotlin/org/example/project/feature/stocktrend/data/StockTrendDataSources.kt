@@ -24,6 +24,13 @@ internal interface StockTrendRemoteDataSource {
         timeframe: KTimeframe,
         params: StockApiParams
     ): DomainResult<List<KLine>>
+
+    suspend fun fetchAllSymbols(params: StockApiParams): DomainResult<List<MairuiSymbolDto>>
+
+    suspend fun fetchRealtimeBatch(
+        codes: List<String>,
+        params: StockApiParams
+    ): DomainResult<List<MairuiRealtimeDto>>
 }
 
 internal interface StockTrendLocalDataSource {
@@ -41,6 +48,19 @@ internal data class MairuiDailyKLineDto(
     @SerialName("l") val low: Double,
     @SerialName("c") val close: Double,
     @SerialName("v") val volume: Double
+)
+
+@Serializable
+internal data class MairuiSymbolDto(
+    @SerialName("dm") val symbol: String,
+    @SerialName("mc") val name: String,
+    @SerialName("jys") val market: String? = null
+)
+
+@Serializable
+internal data class MairuiRealtimeDto(
+    @SerialName("dm") val symbol: String,
+    @SerialName("p") val price: Double
 )
 
 internal class MairuiRemoteDataSource(
@@ -75,6 +95,31 @@ internal class MairuiRemoteDataSource(
             }.buildString()
             val dto: List<MairuiDailyKLineDto> = client.get(url).body()
             DomainResult.Success(dto.toKLines())
+        } catch (t: Throwable) {
+            DomainResult.Failure(StockTrendError.Network(t.message ?: "network_error"))
+        }
+    }
+
+    override suspend fun fetchAllSymbols(params: StockApiParams): DomainResult<List<MairuiSymbolDto>> {
+        return try {
+            val url = "${baseUrl.trimEnd('/')}/hslt/list/${params.token}"
+            DomainResult.Success(client.get(url).body())
+        } catch (t: Throwable) {
+            DomainResult.Failure(StockTrendError.Network(t.message ?: "network_error"))
+        }
+    }
+
+    override suspend fun fetchRealtimeBatch(
+        codes: List<String>,
+        params: StockApiParams
+    ): DomainResult<List<MairuiRealtimeDto>> {
+        return try {
+            val url = URLBuilder(
+                "${baseUrl.trimEnd('/')}/hsrl/ssjy_more/${params.token}"
+            ).apply {
+                parameters.append("stock_codes", codes.joinToString(","))
+            }.buildString()
+            DomainResult.Success(client.get(url).body())
         } catch (t: Throwable) {
             DomainResult.Failure(StockTrendError.Network(t.message ?: "network_error"))
         }

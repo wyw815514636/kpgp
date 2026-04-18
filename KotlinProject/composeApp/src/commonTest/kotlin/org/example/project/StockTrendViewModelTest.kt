@@ -8,7 +8,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.example.project.feature.stocktrend.domain.AddStockSymbolUseCase
+import org.example.project.feature.stocktrend.domain.AddSymbolsByPriceRangeUseCase
 import org.example.project.feature.stocktrend.domain.AnalyzeStockTrendsUseCase
+import org.example.project.feature.stocktrend.domain.ClearStockSymbolsUseCase
 import org.example.project.feature.stocktrend.domain.DomainResult
 import org.example.project.feature.stocktrend.domain.LeaderPoolEntity
 import org.example.project.feature.stocktrend.domain.LeaderPoolRepository
@@ -140,6 +142,50 @@ class StockTrendViewModelTest {
         assertEquals("saved-token", repository.analyzeRequest?.params?.token)
         assertEquals(60, repository.analyzeRequest?.params?.limit)
         assertNull(state.resultItems.first().week)
+    }
+
+    @Test
+    fun addSymbolsByPriceRange_successUpdatesSavedSymbols() = runTest {
+        val repository = FakeRepository(
+            initialSymbols = listOf("600000.SH"),
+            initialConfig = StockTrendConfig(token = "saved-token", limit = 60),
+            batchAddResult = DomainResult.Success(listOf("600000.SH", "000001.SZ", "002415.SZ"))
+        )
+        val viewModel = buildViewModel(repository, this)
+
+        viewModel.onIntent(StockTrendIntent.Initialize)
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.UpdateMinPriceInput("5"))
+        viewModel.onIntent(StockTrendIntent.UpdateMaxPriceInput("30"))
+        viewModel.onIntent(StockTrendIntent.AddSymbolsByPriceRange)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("600000.SH", "000001.SZ", "002415.SZ"), state.symbols)
+        assertTrue(!state.symbolBatchIsLoading)
+        assertEquals(5.0, repository.batchAddRequest?.minPrice)
+        assertEquals(30.0, repository.batchAddRequest?.maxPrice)
+    }
+
+    @Test
+    fun clearAllSymbols_successClearsSavedAndLoadedResults() = runTest {
+        val repository = FakeRepository(
+            initialSymbols = listOf("600149.SH", "000001.SZ"),
+            analyzeResult = DomainResult.Success(listOf(sampleTrendEntity()))
+        )
+        val viewModel = buildViewModel(repository, this)
+
+        viewModel.onIntent(StockTrendIntent.Initialize)
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.AnalyzeAll)
+        advanceUntilIdle()
+        viewModel.onIntent(StockTrendIntent.ClearAllSymbols)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(emptyList(), state.symbols)
+        assertEquals(emptyList(), state.resultItems)
+        assertTrue(state.expandedSymbols.isEmpty())
     }
 
     @Test
@@ -375,6 +421,8 @@ class StockTrendViewModelTest {
             loadSavedSymbolsUseCase = LoadSavedSymbolsUseCase(repository),
             loadLeaderPoolSnapshotUseCase = LoadLeaderPoolSnapshotUseCase(leaderPoolRepository),
             addStockSymbolUseCase = AddStockSymbolUseCase(repository),
+            addSymbolsByPriceRangeUseCase = AddSymbolsByPriceRangeUseCase(repository),
+            clearStockSymbolsUseCase = ClearStockSymbolsUseCase(repository),
             removeStockSymbolUseCase = RemoveStockSymbolUseCase(repository),
             analyzeStockTrendsUseCase = AnalyzeStockTrendsUseCase(repository),
             refreshLeaderPoolUseCase = RefreshLeaderPoolUseCase(leaderPoolRepository),
@@ -458,6 +506,7 @@ class StockTrendViewModelTest {
         initialSymbols: List<String> = emptyList(),
         initialConfig: StockTrendConfig = StockTrendConfig(),
         private val analyzeResult: DomainResult<List<StockTrendEntity>> = DomainResult.Success(emptyList()),
+        private val batchAddResult: DomainResult<List<String>> = DomainResult.Success(emptyList()),
         private val detailResult: DomainResult<StockTrendDetailEntity> = DomainResult.Failure(
             StockTrendError.Unexpected("missing_detail_stub")
         )
@@ -467,6 +516,8 @@ class StockTrendViewModelTest {
         var savedConfig: StockTrendConfig? = null
             private set
         var analyzeRequest: AnalyzeRequest? = null
+            private set
+        var batchAddRequest: BatchAddRequest? = null
             private set
         val detailRequests = mutableListOf<DetailRequest>()
 
@@ -484,9 +535,27 @@ class StockTrendViewModelTest {
             return DomainResult.Success(symbols.distinct())
         }
 
+        override suspend fun addSymbols(symbols: List<String>): DomainResult<List<String>> {
+            return when (batchAddResult) {
+                is DomainResult.Success -> {
+                    val merged = (this.symbols + symbols).distinct()
+                    this.symbols.clear()
+                    this.symbols.addAll(merged)
+                    DomainResult.Success(merged)
+                }
+
+                is DomainResult.Failure -> batchAddResult
+            }
+        }
+
         override suspend fun removeSymbol(symbol: String): DomainResult<List<String>> {
             symbols.remove(symbol)
             return DomainResult.Success(symbols.toList())
+        }
+
+        override suspend fun clearSymbols(): DomainResult<List<String>> {
+            symbols.clear()
+            return DomainResult.Success(emptyList())
         }
 
         override suspend fun analyzeSymbols(
@@ -510,6 +579,15 @@ class StockTrendViewModelTest {
             this.savedConfig = config
             return DomainResult.Success(config)
         }
+
+        override suspend fun loadMainBoardSymbolsByPriceRange(
+            minPrice: Double,
+            maxPrice: Double,
+            params: StockApiParams
+        ): DomainResult<List<String>> {
+            batchAddRequest = BatchAddRequest(minPrice = minPrice, maxPrice = maxPrice, params = params)
+            return batchAddResult
+        }
     }
 
     private data class AnalyzeRequest(
@@ -519,6 +597,12 @@ class StockTrendViewModelTest {
 
     private data class DetailRequest(
         val symbol: String,
+        val params: StockApiParams
+    )
+
+    private data class BatchAddRequest(
+        val minPrice: Double,
+        val maxPrice: Double,
         val params: StockApiParams
     )
 

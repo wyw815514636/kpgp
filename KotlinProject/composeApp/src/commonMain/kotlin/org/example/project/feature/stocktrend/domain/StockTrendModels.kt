@@ -77,8 +77,14 @@ data class StockTrendPrefsEntity(
     val config: StockTrendConfig
 )
 
+data class PriceRangeBatchAddResultEntity(
+    val savedSymbols: List<String>,
+    val matchedSymbols: List<String>
+)
+
 sealed interface StockTrendError {
     data object InvalidSymbol : StockTrendError
+    data object InvalidPriceRange : StockTrendError
     data object EmptySymbolList : StockTrendError
     data object EmptySymbolInput : StockTrendError
     data object EmptyToken : StockTrendError
